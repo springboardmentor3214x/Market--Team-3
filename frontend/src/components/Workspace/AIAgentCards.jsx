@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import TiltCard from "./TiltCard";
 import { AGENTS_META } from "./agents/agentConfig";
+import { enrichFundamentalData } from "./agents/fundamentalFallback";
 
 export default function AIAgentCards({
   agentAnalysis = null,
@@ -14,8 +15,11 @@ export default function AIAgentCards({
   onRunAnalysis,
   onOpenAgentPage = () => {},
   hasStock = false,
+  stockResult = null,
 }) {
-  const fundamental = agentAnalysis?.fundamental;
+  const fundamental = agentAnalysis?.fundamental
+    ? enrichFundamentalData(agentAnalysis.fundamental, stockResult)
+    : null;
   const technical = agentAnalysis?.technical;
   const news = agentAnalysis?.news;
   const risk = agentAnalysis?.risk;

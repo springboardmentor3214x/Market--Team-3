@@ -765,6 +765,7 @@ export default function Workspace({
                       agentAnalysis={agentAnalysis}
                       agentLoading={agentLoading}
                       hasStock={Boolean(stockResult)}
+                      stockResult={stockResult}
                       onRunAnalysis={() =>
                         stockResult &&
                         onRunAgentAnalysis(

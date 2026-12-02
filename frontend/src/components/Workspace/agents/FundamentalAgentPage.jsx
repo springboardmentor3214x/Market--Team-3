@@ -20,6 +20,7 @@ import AgentPageShell from "./AgentPageShell";
 import Scroll3DMotionBox from "../Scroll3DMotionBox";
 import FinancialStatementsView from "../FinancialStatementsView";
 import AnimatedCounter from "../AnimatedCounter";
+import { enrichFundamentalData } from "./fundamentalFallback";
 
 const formatCompactCurrency = (val, currency = "USD") => {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return "N/A";
@@ -44,13 +45,14 @@ const getRatingColor = (rating) => {
 
 export default function FundamentalAgentPage({
   stockResult,
-  fundamentalData,
+  fundamentalData: rawFundamentalData,
   agentLoading,
   market,
   onNavigate,
   onRunAnalysis,
   onQuickSearch,
 }) {
+  const fundamentalData = enrichFundamentalData(rawFundamentalData, stockResult);
   const ticker = stockResult?.source_metadata?.ticker || fundamentalData?.ticker || "";
   const currency = stockResult?.source_metadata?.currency || fundamentalData?.currency || "USD";
   const finCurrency = fundamentalData?.financial_currency || currency;
