@@ -57,6 +57,30 @@ export default function NewsSentimentAgentPage({
   const corporateEvents = newsData?.corporate_events_detailed || [];
   const conflictingReports = newsData?.conflicting_reports || [];
 
+  const derivedOfficialCount = useMemo(() => {
+    if (newsData?.official_announcements_count != null && newsData.official_announcements_count > 0) {
+      return newsData.official_announcements_count;
+    }
+    return articles.filter((a) => a.is_official_announcement || a.source_type === "official_announcement").length;
+  }, [newsData, articles]);
+
+  const derivedNewsCount = useMemo(() => {
+    if (newsData?.news_reports_count != null && newsData.news_reports_count > 0) {
+      return newsData.news_reports_count;
+    }
+    if (newsData?.official_announcements_count != null && newsData.official_announcements_count > 0) {
+      return Math.max(0, articles.length - newsData.official_announcements_count);
+    }
+    return Math.max(0, articles.length - derivedOfficialCount);
+  }, [newsData, articles, derivedOfficialCount]);
+
+  const formatPublishedDate = (rawDate) => {
+    if (!rawDate) return "Recent";
+    const parsed = new Date(rawDate);
+    if (Number.isNaN(parsed.getTime())) return String(rawDate).slice(0, 16);
+    return parsed.toLocaleDateString();
+  };
+
   const availableCategories = useMemo(() => {
     const cats = new Set();
     articles.forEach((a) => {
@@ -287,7 +311,7 @@ export default function NewsSentimentAgentPage({
                         gap: 4,
                       }}
                     >
-                      <Building2 size={12} /> Official: {newsData.official_announcements_count || 0}
+                      <Building2 size={12} /> Official: {derivedOfficialCount}
                     </button>
                     <button
                       type="button"
@@ -309,7 +333,7 @@ export default function NewsSentimentAgentPage({
                         gap: 4,
                       }}
                     >
-                      <Newspaper size={12} /> News Media: {newsData.news_reports_count || 0}
+                      <Newspaper size={12} /> News Media: {derivedNewsCount}
                     </button>
                   </div>
                 </div>
@@ -800,7 +824,7 @@ export default function NewsSentimentAgentPage({
                         </span>
                         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <Calendar size={11} /> {new Date(art.published_date).toLocaleDateString()}
+                            <Calendar size={11} /> {formatPublishedDate(art.published_date)}
                           </span>
                           <a
                             href={art.source_url}

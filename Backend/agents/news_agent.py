@@ -25,6 +25,7 @@ from agents.schemas import (
     CorporateEventSummary,
     ConflictingReportDetail,
 )
+from providers.yfinance_provider import COMMON_STOCKS
 
 # ---------------------------------------------------------------------------
 # Lexicons for Contextual Financial Sentiment
@@ -365,14 +366,15 @@ class NewsSentimentAnalysisAgent:
         else:
             full_ticker = clean_ticker
 
-        company_name = clean_ticker
+        matched_stock = next((s for s in COMMON_STOCKS if s["ticker"].upper() == full_ticker.upper()), None)
+        company_name = (matched_stock["name"] if matched_stock else None) or clean_ticker
         raw_yfinance_news: List[Dict[str, Any]] = []
 
         try:
             yf_ticker = yf.Ticker(full_ticker)
             raw_yfinance_news = yf_ticker.news or []
             info = yf_ticker.info or {}
-            company_name = info.get("longName") or info.get("shortName") or clean_ticker
+            company_name = info.get("longName") or info.get("shortName") or company_name
         except Exception:
             pass
 

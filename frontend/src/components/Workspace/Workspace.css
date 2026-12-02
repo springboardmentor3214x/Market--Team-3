@@ -107,10 +107,11 @@
   opacity: 0.6;
 }
 
-/* Foreground Content Wrapper (above 3D canvas) */
+/* Foreground Content Wrapper (isolated stacking context strictly above 3D canvas) */
 .workspace-content {
   position: relative;
-  z-index: 1;
+  z-index: 5;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -1903,15 +1904,17 @@
 /* 3D Perspective Stage */
 .ws-3d-page-stage {
   perspective: 1450px;
-  perspective-origin: 50% 25%;
-  transform-style: preserve-3d;
+  perspective-origin: 50% 15%;
   position: relative;
 }
 
 .ws-3d-page-layer {
-  transform-style: preserve-3d;
-  will-change: transform, opacity, filter;
-  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.ws-agent-page .ws-glass-card,
+.ws-agent-page .ws-chart-card {
+  margin-bottom: 0;
 }
 
 /* Compact Expandable Audit Bar on Overview */

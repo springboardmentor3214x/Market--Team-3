@@ -32,39 +32,33 @@ const PAGE_ORDER = ["overview", "fundamental", "technical", "sentiment", "risk"]
 const pageTransitionVariants = {
   enter: (direction) => ({
     opacity: 0,
-    x: direction === 0 ? 0 : direction > 0 ? 70 : -70,
-    y: direction === 0 ? 18 : 8,
-    z: -120,
-    rotateY: direction === 0 ? 0 : direction > 0 ? 14 : -14,
-    rotateX: 4,
-    scale: 0.94,
-    filter: "blur(6px)",
+    x: direction === 0 ? 0 : direction > 0 ? 55 : -55,
+    y: direction === 0 ? 16 : 6,
+    rotateY: direction === 0 ? 0 : direction > 0 ? 10 : -10,
+    rotateX: 2.5,
+    scale: 0.96,
   }),
   center: {
     opacity: 1,
     x: 0,
     y: 0,
-    z: 0,
     rotateY: 0,
     rotateX: 0,
     scale: 1,
-    filter: "blur(0px)",
     transition: {
-      duration: 0.5,
+      duration: 0.45,
       ease: [0.22, 1, 0.36, 1],
     },
   },
   exit: (direction) => ({
     opacity: 0,
-    x: direction === 0 ? 0 : direction > 0 ? -60 : 60,
-    y: -8,
-    z: -100,
-    rotateY: direction === 0 ? 0 : direction > 0 ? -12 : 12,
-    rotateX: -3,
-    scale: 0.95,
-    filter: "blur(5px)",
+    x: direction === 0 ? 0 : direction > 0 ? -45 : 45,
+    y: -6,
+    rotateY: direction === 0 ? 0 : direction > 0 ? -8 : 8,
+    rotateX: -2,
+    scale: 0.97,
     transition: {
-      duration: 0.3,
+      duration: 0.25,
       ease: [0.4, 0, 1, 1],
     },
   }),
@@ -107,7 +101,8 @@ export default function Workspace({
     setActivePage(targetPage);
 
     if (window.lenis) {
-      window.lenis.scrollTo(0, { duration: 0.55 });
+      window.lenis.scrollTo(0, { duration: 0.45 });
+      setTimeout(() => window.lenis?.resize?.(), 520);
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -338,38 +333,51 @@ export default function Workspace({
             </div>
 
             {/* 3. Recent Research History Card */}
-            <div className="ws-glass-card">
-              <div className="ws-card-header">
-                <div className="ws-card-title">
-                  <History size={16} className="ws-card-title-icon" />
-                  <span>Research History</span>
-                </div>
-                <span className="ws-count-badge">{history.length}</span>
-              </div>
+            {(() => {
+              const uniqueHistory = [];
+              const seenTickers = new Set();
+              for (const h of history || []) {
+                const key = (h.ticker_symbol || h.company_name || "").toUpperCase();
+                if (!seenTickers.has(key)) {
+                  seenTickers.add(key);
+                  uniqueHistory.push(h);
+                }
+              }
+              return (
+                <div className="ws-glass-card">
+                  <div className="ws-card-header">
+                    <div className="ws-card-title">
+                      <History size={16} className="ws-card-title-icon" />
+                      <span>Research History</span>
+                    </div>
+                    <span className="ws-count-badge">{uniqueHistory.length}</span>
+                  </div>
 
-              {history.length === 0 ? (
-                <div className="ws-empty-text">
-                  <p>No recent searches recorded.</p>
+                  {uniqueHistory.length === 0 ? (
+                    <div className="ws-empty-text">
+                      <p>No recent searches recorded.</p>
+                    </div>
+                  ) : (
+                    <div className="ws-list-container">
+                      {uniqueHistory.slice(0, 7).map((h) => (
+                        <motion.div
+                          key={h.id}
+                          className="ws-list-item"
+                          onClick={() => handleQuickStockTrigger(h.ticker_symbol, h.exchange)}
+                          whileHover={{ scale: 1.01 }}
+                          whileTap={{ scale: 0.98 }}
+                        >
+                          <div className="ws-list-left">
+                            <span className="ws-list-name">{h.company_name}</span>
+                          </div>
+                          <span className="ws-list-ticker">{h.ticker_symbol}</span>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="ws-list-container">
-                  {history.slice(0, 7).map((h) => (
-                    <motion.div
-                      key={h.id}
-                      className="ws-list-item"
-                      onClick={() => handleQuickStockTrigger(h.ticker_symbol, h.exchange)}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      <div className="ws-list-left">
-                        <span className="ws-list-name">{h.company_name}</span>
-                      </div>
-                      <span className="ws-list-ticker">{h.ticker_symbol}</span>
-                    </motion.div>
-                  ))}
-                </div>
-              )}
-            </div>
+              );
+            })()}
           </motion.aside>
 
           {/* =================================================================

@@ -114,9 +114,34 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
         except Exception:
             info = {}
 
-        company_name = info.get("longName") or info.get("shortName") or ticker.split(".")[0]
-        exchange = info.get("exchange") or ("NSE" if ticker.endswith(".NS") else "BSE" if ticker.endswith(".BO") else "NASDAQ")
-        currency = info.get("currency") or ("INR" if ticker.endswith((".NS", ".BO")) else "USD")
+        fast_market_cap = None
+        fast_currency = None
+        try:
+            fi = stock.fast_info
+            if fi:
+                fast_market_cap = fi.get("marketCap")
+                fast_currency = fi.get("currency")
+        except Exception:
+            pass
+
+        matched_stock = next((s for s in COMMON_STOCKS if s["ticker"].upper() == ticker.upper()), None)
+        company_name = (
+            info.get("longName")
+            or info.get("shortName")
+            or (matched_stock["name"] if matched_stock else None)
+            or ticker.split(".")[0]
+        )
+        exchange = (
+            info.get("exchange")
+            or (matched_stock["exchange"] if matched_stock else None)
+            or ("NSE" if ticker.endswith(".NS") else "BSE" if ticker.endswith(".BO") else "NASDAQ")
+        )
+        currency = (
+            info.get("currency")
+            or fast_currency
+            or (matched_stock["currency"] if matched_stock else None)
+            or ("INR" if ticker.endswith((".NS", ".BO")) else "USD")
+        )
 
         return {
             "company_name": company_name,
@@ -125,7 +150,7 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
             "currency": currency,
             "sector": info.get("sector", "Not Available"),
             "industry": info.get("industry", "Not Available"),
-            "market_cap": info.get("marketCap", None),
+            "market_cap": info.get("marketCap") or fast_market_cap,
             "website": info.get("website", "Not Available"),
             "description": info.get("longBusinessSummary") or info.get("description") or "Company business profile description not available.",
             "data_source": self.provider_name,

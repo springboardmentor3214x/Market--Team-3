@@ -2,6 +2,8 @@
 Fundamental Analysis Agent
 Responsible for analyzing revenue, earnings, profitability, debt/stability,
 valuation ratios (P/E, P/B, ROE), historical comparisons, and identifying missing data.
+Includes resilient fallback calculation from financial statements & fast_info
+when Yahoo Finance quoteSummary (.info) is throttled in cloud environments.
 """
 
 from typing import Dict, Any, List, Optional
@@ -13,6 +15,33 @@ from agents.schemas import (
     FinancialRatios,
     HistoricalPerformanceComparison,
 )
+from providers.yfinance_provider import COMMON_STOCKS
+
+
+def _safe_float(val: Any) -> Optional[float]:
+    if val is None:
+        return None
+    try:
+        f = float(val)
+        if np.isnan(f) or np.isinf(f):
+            return None
+        return f
+    except Exception:
+        return None
+
+
+def _extract_latest_row(df: Optional[pd.DataFrame], keys: List[str]) -> Optional[float]:
+    """Finds the first matching row key in a financial statement DataFrame and returns its latest non-null value."""
+    if df is None or df.empty:
+        return None
+    for key in keys:
+        if key in df.index:
+            series = df.loc[key]
+            for val in series.values:
+                f = _safe_float(val)
+                if f is not None:
+                    return f
+    return None
 
 
 class FundamentalAnalysisAgent:
@@ -27,37 +56,255 @@ class FundamentalAnalysisAgent:
             full_ticker = clean_ticker
 
         yf_ticker = yf.Ticker(full_ticker)
-        info = yf_ticker.info or {}
+        try:
+            info = yf_ticker.info or {}
+        except Exception:
+            info = {}
 
-        company_name = info.get("longName") or info.get("shortName") or clean_ticker
-        currency = info.get("currency") or ("INR" if exchange in ["NSE", "BSE"] else "USD")
-        market_cap = info.get("marketCap")
+        # Fast-info fallback (works reliably even when quoteSummary .info is throttled)
+        fast_market_cap = None
+        fast_price = None
+        fast_shares = None
+        fast_currency = None
+        try:
+            fi = yf_ticker.fast_info
+            if fi:
+                fast_market_cap = _safe_float(fi.get("marketCap"))
+                fast_price = _safe_float(fi.get("lastPrice"))
+                fast_shares = _safe_float(fi.get("shares"))
+                try:
+                    fast_currency = fi.get("currency")
+                except Exception:
+                    fast_currency = None
+        except Exception:
+            pass
 
-        # 1. Financial Ratios Extraction
+        matched_stock = next((s for s in COMMON_STOCKS if s["ticker"].upper() == full_ticker.upper()), None)
+        company_name = (
+            info.get("longName")
+            or info.get("shortName")
+            or (matched_stock["name"] if matched_stock else None)
+            or clean_ticker
+        )
+        currency = info.get("currency") or fast_currency or ("INR" if exchange in ["NSE", "BSE"] else "USD")
+        market_cap = _safe_float(info.get("marketCap")) or fast_market_cap
+        if market_cap is None and fast_price and fast_shares:
+            market_cap = fast_price * fast_shares
+
+        # Fetch statements once for both historical trends and ratio fallbacks
+        fin = None
+        q_fin = None
+        bal = None
+        cf = None
+        try:
+            fin = yf_ticker.financials
+        except Exception:
+            pass
+        try:
+            q_fin = yf_ticker.quarterly_financials
+        except Exception:
+            pass
+        try:
+            bal = yf_ticker.balance_sheet
+        except Exception:
+            pass
+        try:
+            cf = yf_ticker.cashflow
+        except Exception:
+            pass
+
+        # Extract statement-level values for ratio fallbacks
+        # Prefer TTM from 4 quarters if available, else latest annual
+        def _ttm_or_annual(keys: List[str]) -> Optional[float]:
+            if q_fin is not None and not q_fin.empty:
+                for key in keys:
+                    if key in q_fin.index:
+                        vals = [_safe_float(v) for v in list(q_fin.loc[key].values)[:4]]
+                        valid = [v for v in vals if v is not None]
+                        if len(valid) == 4:
+                            return sum(valid)
+            return _extract_latest_row(fin, keys)
+
+        total_revenue = _ttm_or_annual(["Total Revenue", "Operating Revenue", "Revenue"])
+        cost_of_rev = _ttm_or_annual(["Cost Of Revenue", "Reconciled Cost Of Revenue"])
+        gross_profit = _ttm_or_annual(["Gross Profit"])
+        if gross_profit is None and total_revenue is not None and cost_of_rev is not None:
+            gross_profit = total_revenue - cost_of_rev
+
+        operating_income = _ttm_or_annual(
+            ["Operating Income", "Total Operating Income As Reported", "EBIT"]
+        )
+        net_income = _ttm_or_annual(
+            ["Net Income", "Net Income Common Stockholders", "Net Income Continuous Operations"]
+        )
+        ebitda = _ttm_or_annual(["EBITDA", "Normalized EBITDA"])
+        if ebitda is None and operating_income is not None:
+            dep = _ttm_or_annual(["Reconciled Depreciation", "Depreciation And Amortization"])
+            if dep is not None:
+                ebitda = operating_income + abs(dep)
+
+        stockholders_equity = _extract_latest_row(
+            bal, ["Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"]
+        )
+        total_assets = _extract_latest_row(bal, ["Total Assets"])
+        total_debt = _extract_latest_row(bal, ["Total Debt", "Long Term Debt And Capital Lease Obligation"])
+        if total_debt is None and bal is not None and not bal.empty:
+            # If balance sheet exists without explicit Total Debt line, check short + long term debt
+            lt = _extract_latest_row(bal, ["Long Term Debt"]) or 0.0
+            st = _extract_latest_row(bal, ["Current Debt", "Current Debt And Capital Lease Obligation"]) or 0.0
+            total_debt = lt + st
+
+        current_assets = _extract_latest_row(bal, ["Current Assets"])
+        current_liabilities = _extract_latest_row(bal, ["Current Liabilities"])
+        inventory = _extract_latest_row(bal, ["Inventory"]) or 0.0
+        cash_equiv = _extract_latest_row(
+            bal,
+            [
+                "Cash And Cash Equivalents",
+                "Cash Cash Equivalents And Short Term Investments",
+                "Cash Equivalents",
+            ],
+        )
+
+        # Dividend yield fallback from recent 12-month dividends or cashflow
+        fallback_div_yield = None
+        try:
+            divs = yf_ticker.dividends
+            if divs is not None and not divs.empty and fast_price and fast_price > 0:
+                cutoff = pd.Timestamp.now(tz=divs.index.tz) - pd.Timedelta(days=365)
+                recent_divs = divs[divs.index >= cutoff]
+                if not recent_divs.empty:
+                    annual_div = float(recent_divs.sum())
+                    if annual_div > 0:
+                        fallback_div_yield = round((annual_div / fast_price) * 100.0, 2)
+        except Exception:
+            pass
+        if fallback_div_yield is None and market_cap and market_cap > 0:
+            div_paid = _extract_latest_row(cf, ["Cash Dividends Paid", "Common Stock Dividend Paid"])
+            if div_paid is not None and div_paid != 0:
+                fallback_div_yield = round((abs(div_paid) / market_cap) * 100.0, 2)
+
+        # 1. Financial Ratios Extraction (info first, then computed fallbacks)
         missing_fields: List[str] = []
 
-        def get_val(key: str, multiplier: float = 1.0) -> Optional[float]:
-            val = info.get(key)
-            if val is not None and not (isinstance(val, float) and np.isnan(val)):
-                return round(float(val) * multiplier, 2)
+        def get_val(key: str, multiplier: float = 1.0, fallback: Optional[float] = None) -> Optional[float]:
+            val = _safe_float(info.get(key))
+            if val is not None:
+                return round(val * multiplier, 2)
+            if fallback is not None and not (np.isnan(fallback) or np.isinf(fallback)):
+                return round(float(fallback), 2)
             missing_fields.append(key)
             return None
 
-        pe_ratio = get_val("trailingPE")
+        fb_ev_ebitda = None
+        # Adjust statement-to-market_cap currency mismatch (e.g. INFY reports financials in USD while market_cap is in INR)
+        fin_currency = info.get("financialCurrency")
+        fx_rate = 1.0
+        needs_fx = False
+        if fin_currency and currency and fin_currency != currency:
+            needs_fx = True
+        elif (
+            not fin_currency
+            and currency == "INR"
+            and market_cap
+            and total_revenue
+            and total_revenue > 0
+            and (market_cap / total_revenue) > 75
+            and total_revenue < 1e11
+        ):
+            fin_currency = "USD"
+            needs_fx = True
+
+        if needs_fx and fin_currency and currency:
+            try:
+                fx_val = _safe_float(yf.Ticker(f"{fin_currency}{currency}=X").fast_info.get("lastPrice"))
+                if fx_val and fx_val > 0:
+                    fx_rate = fx_val
+            except Exception:
+                fx_rate = 85.0 if (fin_currency == "USD" and currency == "INR") else 1.0
+
+        adj_net_income = (net_income * fx_rate) if net_income is not None else None
+        adj_equity = (stockholders_equity * fx_rate) if stockholders_equity is not None else None
+        adj_debt = (total_debt * fx_rate) if total_debt is not None else 0.0
+        adj_cash = (cash_equiv * fx_rate) if cash_equiv is not None else 0.0
+        adj_ebitda = (ebitda * fx_rate) if ebitda is not None else None
+
+        fb_pe = (market_cap / adj_net_income) if (market_cap and adj_net_income and adj_net_income > 0) else None
+        fb_pb = (
+            (market_cap / adj_equity)
+            if (market_cap and adj_equity and adj_equity > 0)
+            else None
+        )
+        fb_roe = (
+            ((net_income / stockholders_equity) * 100.0)
+            if (net_income is not None and stockholders_equity and stockholders_equity > 0)
+            else None
+        )
+        fb_roa = (
+            ((net_income / total_assets) * 100.0)
+            if (net_income is not None and total_assets and total_assets > 0)
+            else None
+        )
+        fb_dte = (
+            ((total_debt / stockholders_equity) * 100.0)
+            if (total_debt is not None and stockholders_equity and stockholders_equity > 0)
+            else None
+        )
+        fb_curr = (
+            (current_assets / current_liabilities)
+            if (current_assets is not None and current_liabilities and current_liabilities > 0)
+            else None
+        )
+        fb_quick = (
+            ((current_assets - inventory) / current_liabilities)
+            if (current_assets is not None and current_liabilities and current_liabilities > 0)
+            else None
+        )
+        fb_gross = (
+            ((gross_profit / total_revenue) * 100.0)
+            if (gross_profit is not None and total_revenue and total_revenue > 0)
+            else None
+        )
+        fb_op = (
+            ((operating_income / total_revenue) * 100.0)
+            if (operating_income is not None and total_revenue and total_revenue > 0)
+            else None
+        )
+        fb_net = (
+            ((net_income / total_revenue) * 100.0)
+            if (net_income is not None and total_revenue and total_revenue > 0)
+            else None
+        )
+        fb_ev_ebitda = (
+            ((market_cap + adj_debt - adj_cash) / adj_ebitda)
+            if (market_cap and adj_ebitda and adj_ebitda > 0)
+            else None
+        )
+
+        pe_ratio = get_val("trailingPE", fallback=fb_pe)
         forward_pe = get_val("forwardPE")
-        pb_ratio = get_val("priceToBook")
-        roe = get_val("returnOnEquity", 100.0)
-        roa = get_val("returnOnAssets", 100.0)
-        debt_to_equity = get_val("debtToEquity")
-        current_ratio = get_val("currentRatio")
-        quick_ratio = get_val("quickRatio")
-        gross_margin = get_val("grossMargins", 100.0)
-        operating_margin = get_val("operatingMargins", 100.0)
-        net_margin = get_val("profitMargins", 100.0)
-        dividend_yield = get_val("dividendYield")
-        if dividend_yield is not None and dividend_yield < 1.0:
-            dividend_yield = round(dividend_yield * 100.0, 2)
-        ev_to_ebitda = get_val("enterpriseToEbitda")
+        pb_ratio = get_val("priceToBook", fallback=fb_pb)
+        roe = get_val("returnOnEquity", 100.0, fallback=fb_roe)
+        roa = get_val("returnOnAssets", 100.0, fallback=fb_roa)
+        debt_to_equity = get_val("debtToEquity", fallback=fb_dte)
+        current_ratio = get_val("currentRatio", fallback=fb_curr)
+        quick_ratio = get_val("quickRatio", fallback=fb_quick)
+        gross_margin = get_val("grossMargins", 100.0, fallback=fb_gross)
+        operating_margin = get_val("operatingMargins", 100.0, fallback=fb_op)
+        net_margin = get_val("profitMargins", 100.0, fallback=fb_net)
+
+        raw_div = _safe_float(info.get("dividendYield"))
+        if raw_div is not None:
+            dividend_yield = round(raw_div * 100.0, 2) if raw_div < 1.0 else round(raw_div, 2)
+        elif fallback_div_yield is not None:
+            dividend_yield = fallback_div_yield
+        else:
+            missing_fields.append("dividendYield")
+            dividend_yield = None
+
+        ev_to_ebitda = get_val("enterpriseToEbitda", fallback=fb_ev_ebitda)
+        if ev_to_ebitda is not None and needs_fx and fb_ev_ebitda is not None and ev_to_ebitda > 200:
+            ev_to_ebitda = round(fb_ev_ebitda, 2)
 
         ratios = FinancialRatios(
             pe_ratio=pe_ratio,
@@ -83,14 +330,12 @@ class FundamentalAnalysisAgent:
         earnings_growth = None
 
         try:
-            fin = yf_ticker.financials
             if fin is not None and not fin.empty:
                 cols = list(fin.columns)[:4]  # Up to last 4 years
                 for col in reversed(cols):
                     date_str = str(col)[:10]
                     period_labels.append(date_str)
 
-                    # Extract Total Revenue
                     rev_val = None
                     for key in ["Total Revenue", "Operating Revenue", "Revenue"]:
                         if key in fin.index:
@@ -98,7 +343,6 @@ class FundamentalAnalysisAgent:
                             break
                     rev_trend.append(float(rev_val) if pd.notna(rev_val) else None)
 
-                    # Extract Net Income
                     net_val = None
                     for key in ["Net Income", "Net Income Common Stockholders"]:
                         if key in fin.index:
@@ -106,7 +350,6 @@ class FundamentalAnalysisAgent:
                             break
                     net_inc_trend.append(float(net_val) if pd.notna(net_val) else None)
 
-                # Compute YoY growth between last two years if available
                 valid_revs = [r for r in rev_trend if r is not None]
                 if len(valid_revs) >= 2 and valid_revs[-2] > 0:
                     rev_growth = round(((valid_revs[-1] - valid_revs[-2]) / valid_revs[-2]) * 100.0, 2)
