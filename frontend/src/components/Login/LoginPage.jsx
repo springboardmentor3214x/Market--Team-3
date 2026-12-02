@@ -1,18 +1,10 @@
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { useState } from "react";
 import FinancialScene3D from "./FinancialScene3D";
 import FloatingStockPills from "./FloatingStockPills";
 import LoginCard from "./LoginCard";
 import RegisterModal from "./RegisterModal";
 import ForgotPasswordModal from "./ForgotPasswordModal";
-import {
-  Sparkles,
-  TrendingUp,
-  Cpu,
-  Layers,
-  CheckCircle,
-  BarChart2,
-} from "lucide-react";
+import { TrendingUp, Cpu, Layers } from "lucide-react";
 import "./Login.css";
 
 export default function LoginPage({ onLoginSuccess }) {
@@ -36,67 +28,64 @@ export default function LoginPage({ onLoginSuccess }) {
 
       <div className="login-split-layout">
         {/* =========================================
-            LEFT SECTION: IMMERSIVE 3D VISUAL & BRAND
+            LEFT SECTION: CLEAN 3-ZONE HERO & 3D STAGE
             ========================================= */}
         <div className="left-hero-section">
-          {/* Three.js 3D WebGL Canvas Layer */}
-          <FinancialScene3D />
-
-          {/* Floating Stock Badges & Real-Time Indicators */}
-          <FloatingStockPills />
-
-          {/* Left Hero Narrative Layer */}
-          <div className="hero-content-layer">
-            {/* Top Engine Pill */}
+          {/* Zone 1: Top Headline & Subtitle */}
+          <div className="hero-top-section">
             <div className="status-pill-badge">
               <span className="live-indicator-dot" />
               <span className="pill-text">AI-POWERED MULTI-AGENT SYSTEM</span>
               <span className="pill-version">v2.4</span>
             </div>
 
-            {/* Main Headline */}
             <h1 className="hero-headline">
               Your Next Investment Insight <br />
               <span className="gradient-text">Starts Here.</span>
             </h1>
 
-            {/* Subtitle */}
             <p className="hero-subtitle">
               Access intelligent market research powered by multiple specialized AI
               agents analyzing technical patterns, fundamentals, news sentiment, and risk
               in real time.
             </p>
+          </div>
 
-            {/* Feature Highlights Grid */}
-            <div className="hero-features-grid">
-              <div className="feature-item">
-                <div className="feature-icon-box">
-                  <Cpu size={16} color="#00ff87" />
-                </div>
-                <div className="feature-text">
-                  <strong>4 Specialized AI Agents</strong>
-                  <span>Fundamental, Technical, News & Risk</span>
-                </div>
+          {/* Zone 2: Dedicated Bounded 3D Visual Stage (Zero Overlap) */}
+          <div className="hero-visual-stage">
+            <FinancialScene3D />
+            <FloatingStockPills />
+          </div>
+
+          {/* Zone 3: Bottom Feature Highlights Grid */}
+          <div className="hero-features-grid">
+            <div className="feature-item">
+              <div className="feature-icon-box">
+                <Cpu size={16} color="#00ff87" />
               </div>
-
-              <div className="feature-item">
-                <div className="feature-icon-box">
-                  <TrendingUp size={16} color="#00ff87" />
-                </div>
-                <div className="feature-text">
-                  <strong>Automated Alpha Signals</strong>
-                  <span>Consensus-driven market predictions</span>
-                </div>
+              <div className="feature-text">
+                <strong>4 Specialized AI Agents</strong>
+                <span>Fundamental, Technical, News & Risk</span>
               </div>
+            </div>
 
-              <div className="feature-item">
-                <div className="feature-icon-box">
-                  <Layers size={16} color="#00ff87" />
-                </div>
-                <div className="feature-text">
-                  <strong>Conflict Resolution Engine</strong>
-                  <span>LangGraph supervisor cross-verification</span>
-                </div>
+            <div className="feature-item">
+              <div className="feature-icon-box">
+                <TrendingUp size={16} color="#00ff87" />
+              </div>
+              <div className="feature-text">
+                <strong>Automated Alpha Signals</strong>
+                <span>Consensus-driven market predictions</span>
+              </div>
+            </div>
+
+            <div className="feature-item">
+              <div className="feature-icon-box">
+                <Layers size={16} color="#00ff87" />
+              </div>
+              <div className="feature-text">
+                <strong>Conflict Resolution Engine</strong>
+                <span>LangGraph supervisor cross-verification</span>
               </div>
             </div>
           </div>

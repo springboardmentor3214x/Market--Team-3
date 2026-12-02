@@ -114,10 +114,10 @@ export default function FinancialScene3D() {
       opacity: 0.85,
     });
 
-    // 4. Root Centerpiece Group
+    // 4. Root Centerpiece Group (framed left-center inside visual stage)
     const rootGroup = new THREE.Group();
-    rootGroup.position.set(0.9, 0.2, 0);
-    rootGroup.scale.set(1.15, 1.15, 1.15);
+    rootGroup.position.set(-0.35, -0.05, 0);
+    rootGroup.scale.set(0.95, 0.95, 0.95);
     scene.add(rootGroup);
 
     // 5. 5-Layer Chrome & Glass Vessel (Market Intelligence Artifact)
@@ -370,72 +370,6 @@ export default function FinancialScene3D() {
         pointerEvents: "none",
         zIndex: 1,
       }}
-    >
-      {/* Technical Measurement HUD Callouts (Ballast-inspired) */}
-      <div
-        className="login-3d-hud"
-        style={{
-          position: "absolute",
-          inset: 0,
-          pointerEvents: "none",
-        }}
-      >
-        {/* Top-Right Technical Callout */}
-        <div
-          style={{
-            position: "absolute",
-            top: "14%",
-            right: "12%",
-            fontFamily: "var(--font-mono, monospace)",
-            fontSize: "0.6875rem",
-            color: "rgba(0, 255, 135, 0.75)",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.4rem",
-          }}
-        >
-          <span
-            style={{
-              width: "5px",
-              height: "5px",
-              background: "#00ff87",
-              boxShadow: "0 0 6px #00ff87",
-              display: "inline-block",
-            }}
-          />
-          LAYER 01–02 // ALPHA ENGINE
-        </div>
-
-        {/* Mid-Right Technical Callout */}
-        <div
-          style={{
-            position: "absolute",
-            top: "52%",
-            right: "8%",
-            fontFamily: "var(--font-mono, monospace)",
-            fontSize: "0.6875rem",
-            color: "rgba(0, 229, 255, 0.7)",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.4rem",
-          }}
-        >
-          <span
-            style={{
-              width: "5px",
-              height: "5px",
-              background: "#00e5ff",
-              boxShadow: "0 0 6px #00e5ff",
-              display: "inline-block",
-            }}
-          />
-          CONCENTRIC ORBIT // v2.4 CONSENSUS
-        </div>
-      </div>
-    </div>
+    />
   );
 }

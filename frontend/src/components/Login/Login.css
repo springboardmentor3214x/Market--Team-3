@@ -108,14 +108,15 @@
    ======================================================= */
 .left-hero-section {
   position: relative;
-  min-height: 820px;
+  min-height: 760px;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 18px;
   border-radius: 24px;
   overflow: hidden;
-  padding: 44px 36px 36px 36px;
+  padding: 32px 30px 28px 30px;
   background: radial-gradient(
     circle at 30% 20%,
     rgba(16, 185, 129, 0.08) 0%,
@@ -124,14 +125,20 @@
   border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
-.hero-content-layer {
+.hero-top-section {
   position: relative;
   z-index: 5;
-  max-width: 620px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+}
+
+.hero-visual-stage {
+  position: relative;
+  flex: 1;
+  min-height: 310px;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: radial-gradient(circle at 38% 50%, rgba(0, 255, 135, 0.05), rgba(5, 8, 14, 0.35) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.04);
 }
 
 /* Status Pill */
@@ -186,12 +193,12 @@
 
 /* Headline & Subtitle */
 .hero-headline {
-  font-size: 46px;
-  line-height: 1.15;
+  font-size: 40px;
+  line-height: 1.14;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: #ffffff;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .gradient-text {
@@ -202,19 +209,20 @@
 }
 
 .hero-subtitle {
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.55;
   color: var(--text-secondary);
-  margin-bottom: 40px;
-  max-width: 540px;
+  margin-bottom: 0;
+  max-width: 560px;
 }
 
 /* Feature Grid */
 .hero-features-grid {
+  position: relative;
+  z-index: 5;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin-top: auto;
+  gap: 14px;
 }
 
 .feature-item {
@@ -267,10 +275,24 @@
    FLOATING STOCK PILLS & INTEL BADGES
    ======================================================= */
 .floating-pills-container {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   pointer-events: none;
   z-index: 3;
+}
+
+.floating-pills-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  margin-left: auto;
 }
 
 .glass-card {
@@ -283,26 +305,26 @@
 }
 
 .stock-pill {
-  position: absolute;
-  padding: 10px 16px;
-  border-radius: 14px;
+  position: relative;
+  padding: 8px 14px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 140px;
+  gap: 3px;
+  min-width: 158px;
   pointer-events: auto;
   cursor: default;
   transition: border-color 0.3s;
 }
 
 .floating-intel-pill {
-  position: absolute;
-  padding: 10px 16px;
-  border-radius: 14px;
+  position: relative;
+  padding: 9px 14px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 220px;
+  gap: 4px;
+  min-width: 215px;
   pointer-events: auto;
   cursor: default;
 }
@@ -1027,10 +1049,8 @@
     gap: 10px;
   }
 
-  .agent-intel-card {
-    display: none;
-  }
-
+  .floating-pills-container,
+  .agent-intel-card,
   .stock-pill {
     display: none;
   }

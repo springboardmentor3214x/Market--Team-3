@@ -1,91 +1,21 @@
-import React from "react";
 import { motion } from "framer-motion";
-import { TrendingUp, Activity, Cpu, ShieldCheck, Zap } from "lucide-react";
+import { TrendingUp, Zap } from "lucide-react";
+
+const STOCK_DATA = [
+  { symbol: "NVDA", price: "$148.50", change: "+6.85%", tag: "AI Alpha" },
+  { symbol: "AAPL", price: "$234.80", change: "+3.42%", tag: "Breakout" },
+  { symbol: "TSLA", price: "$342.10", change: "+4.18%", tag: "Volume Spike" },
+  { symbol: "MSFT", price: "$428.90", change: "+2.31%", tag: "Cloud Surge" },
+];
 
 export default function FloatingStockPills() {
-  const stockData = [
-    {
-      symbol: "NVDA",
-      name: "NVIDIA Corp",
-      price: "$148.50",
-      change: "+6.85%",
-      positive: true,
-      tag: "AI Alpha",
-      style: { top: "40%", right: "24px" },
-    },
-    {
-      symbol: "AAPL",
-      name: "Apple Inc",
-      price: "$234.80",
-      change: "+3.42%",
-      positive: true,
-      tag: "Breakout",
-      style: { top: "50%", right: "24px" },
-    },
-    {
-      symbol: "TSLA",
-      name: "Tesla Inc",
-      price: "$342.10",
-      change: "+4.18%",
-      positive: true,
-      tag: "Volume Spike",
-      style: { top: "60%", right: "24px" },
-    },
-    {
-      symbol: "MSFT",
-      name: "Microsoft",
-      price: "$428.90",
-      change: "+2.31%",
-      positive: true,
-      tag: "Cloud Surge",
-      style: { top: "70%", right: "24px" },
-    },
-  ];
-
   return (
     <div className="floating-pills-container">
-      {stockData.map((item, idx) => (
-        <motion.div
-          key={item.symbol}
-          className="stock-pill glass-card"
-          style={item.style}
-          animate={{
-            y: [0, -8, 0],
-          }}
-          transition={{
-            duration: 4.5 + idx * 0.7,
-            repeat: Infinity,
-            ease: "easeInOut",
-            delay: idx * 0.3,
-          }}
-          whileHover={{ scale: 1.08, y: -4 }}
-        >
-          <div className="pill-header">
-            <span className="pill-symbol">{item.symbol}</span>
-            <span className="pill-tag">{item.tag}</span>
-          </div>
-          <div className="pill-body">
-            <span className="pill-price">{item.price}</span>
-            <span className="pill-change">
-              <TrendingUp size={13} style={{ marginRight: "3px" }} />
-              {item.change}
-            </span>
-          </div>
-        </motion.div>
-      ))}
-
-      {/* Floating Real-Time Agent Intelligence Indicator Card */}
+      {/* Top-Left Agent Intelligence Badge inside Visual Stage */}
       <motion.div
         className="floating-intel-pill glass-card"
-        style={{ top: "52%", left: "28px" }}
-        animate={{
-          y: [0, -6, 0],
-        }}
-        transition={{
-          duration: 5.5,
-          repeat: Infinity,
-          ease: "easeInOut",
-        }}
+        animate={{ y: [0, -4, 0] }}
+        transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
       >
         <div className="intel-pill-header">
           <div className="agent-pulse-dot" />
@@ -97,6 +27,36 @@ export default function FloatingStockPills() {
           <span>4 Agents Reconciled • Alpha High</span>
         </div>
       </motion.div>
+
+      {/* Right-Aligned Non-Overlapping Ticker Stack */}
+      <div className="floating-pills-stack">
+        {STOCK_DATA.map((item, idx) => (
+          <motion.div
+            key={item.symbol}
+            className="stock-pill glass-card"
+            animate={{ y: [0, -4, 0] }}
+            transition={{
+              duration: 4.5 + idx * 0.6,
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: idx * 0.25,
+            }}
+            whileHover={{ scale: 1.04, x: -3 }}
+          >
+            <div className="pill-header">
+              <span className="pill-symbol">{item.symbol}</span>
+              <span className="pill-tag">{item.tag}</span>
+            </div>
+            <div className="pill-body">
+              <span className="pill-price">{item.price}</span>
+              <span className="pill-change">
+                <TrendingUp size={13} style={{ marginRight: "3px" }} />
+                {item.change}
+              </span>
+            </div>
+          </motion.div>
+        ))}
+      </div>
     </div>
   );
 }
