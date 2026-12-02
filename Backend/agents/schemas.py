@@ -182,29 +182,56 @@ class CrossAgentDivergence(BaseModel):
     conflict_type: Optional[str] = None
     description: Optional[str] = None
     severity: str = Field("None", description="High, Medium, Low, None")
+    conflicts_list: List[str] = Field(default_factory=list, description="All detected conflicts across Fundamental, Technical, and News agents")
 
 
 class ScenarioAnalysis(BaseModel):
     bull_case: str
     base_case: str
     bear_case: str
+    disclaimer: str = "These are hypothetical evidence-based scenarios for research context, not guaranteed future outcomes or investment advice."
+
+
+class VolatilityMetrics(BaseModel):
+    daily_volatility_pct: float
+    annualized_volatility_pct: float
+    volatility_level: str = Field(..., description="Low, Moderate, High, Very High")
+    interpretation: str
+    trading_days_analyzed: int = 0
+
+
+class DrawdownMetrics(BaseModel):
+    maximum_drawdown_pct: float
+    peak_price: Optional[float] = None
+    peak_date: Optional[str] = None
+    trough_price: Optional[float] = None
+    trough_date: Optional[str] = None
+    interpretation: str
 
 
 class RiskAnalysisOutput(BaseModel):
     agent_id: str = "risk_agent"
     ticker: str
     company_name: str
+    sector: Optional[str] = None
+    currency: str = "INR"
     historical_volatility_pct: float
+    daily_volatility_pct: Optional[float] = None
+    volatility_details: Optional[VolatilityMetrics] = None
     maximum_drawdown_pct: float
+    drawdown_details: Optional[DrawdownMetrics] = None
     var_95_daily_pct: Optional[float] = None
     financial_risks: List[str] = Field(default_factory=list)
     sector_risks: List[str] = Field(default_factory=list)
     cross_agent_divergence: CrossAgentDivergence
     scenarios: ScenarioAnalysis
+    missing_or_outdated_info: List[str] = Field(default_factory=list)
+    known_facts: List[str] = Field(default_factory=list)
     data_limitations: List[str] = Field(default_factory=list)
     overall_risk_level: str = Field(..., description="Low, Moderate, Elevated, High")
     risk_score: float = Field(..., description="Score from 0 (Safe) to 100 (Extremely High Risk)")
     summary_explanation: str
+    disclaimer: str = "Risk assessment is intended to explain potential risks, conflicting evidence, and data limitations. It does not predict future stock prices or provide guaranteed investment recommendations."
     analyzed_at: datetime = Field(default_factory=datetime.utcnow)
 
 

@@ -47,6 +47,20 @@ class MultiAgentOrchestrator:
         technical_output: Optional[TechnicalAnalysisOutput] = None,
         news_output: Optional[NewsSentimentOutput] = None,
     ) -> RiskAnalysisOutput:
+        # Ensure Risk Agent always has Fundamental, Technical, and News findings even when invoked standalone
+        if fundamental_output is None or technical_output is None or news_output is None:
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                fut_fund = executor.submit(self.fundamental_agent.analyze, ticker=ticker, exchange=exchange) if fundamental_output is None else None
+                fut_tech = executor.submit(self.technical_agent.analyze, ticker=ticker, exchange=exchange, period=period) if technical_output is None else None
+                fut_news = executor.submit(self.news_agent.analyze, ticker=ticker, exchange=exchange) if news_output is None else None
+
+                if fut_fund is not None:
+                    fundamental_output = fut_fund.result()
+                if fut_tech is not None:
+                    technical_output = fut_tech.result()
+                if fut_news is not None:
+                    news_output = fut_news.result()
+
         return self.risk_agent.analyze(
             ticker=ticker,
             exchange=exchange,
