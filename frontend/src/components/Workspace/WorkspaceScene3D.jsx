@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -8,18 +8,31 @@ import { AnimatePresence, motion } from "framer-motion";
  * and narrative layer decomposition for each of the 4 autonomous agents.
  */
 const AGENT_3D_CONFIG = {
+  overview: {
+    tag: "DASHBOARD // MULTI-AGENT COMMAND HUB",
+    shortName: "OVERVIEW",
+    primaryColor: 0x00ff87,
+    secondaryColor: 0x00e5ff,
+    accentHex: "#00ff87",
+    cameraOffset: { x: 0.0, y: 1.5, z: 38 },
+    lookAtOffset: { x: 0, y: 0, z: 0 },
+    vesselRotSpeed: 0.07,
+    railsScale: 1.0,
+    platesSeparation: [0.6, 0.3, 0.0, -0.3, -0.6], // Balanced command equilibrium
+    coreEmissive: 1.3,
+  },
   fundamental: {
     tag: "AGENT 01 // FUNDAMENTAL VALUATION & BALANCE SHEET",
     shortName: "FUNDAMENTAL",
     primaryColor: 0x00ff87,
     secondaryColor: 0x00b86b,
     accentHex: "#00ff87",
-    cameraOffset: { x: -3.5, y: 3.5, z: 36 },
+    cameraOffset: { x: -3.5, y: 3.5, z: 34 },
     lookAtOffset: { x: -1, y: 0, z: 0 },
     vesselRotSpeed: 0.08,
-    railsScale: 1.05,
+    railsScale: 1.08,
     platesSeparation: [1.8, 1.2, 0.4, -0.4, -1.0], // Upper valuation plates open
-    coreEmissive: 1.4,
+    coreEmissive: 1.5,
   },
   technical: {
     tag: "AGENT 02 // TECHNICAL PRICE ACTION & MOMENTUM SIGNALS",
@@ -27,7 +40,7 @@ const AGENT_3D_CONFIG = {
     primaryColor: 0x00e5ff,
     secondaryColor: 0x0077ff,
     accentHex: "#00e5ff",
-    cameraOffset: { x: 3.8, y: -2.0, z: 32 },
+    cameraOffset: { x: 3.8, y: -2.0, z: 31 },
     lookAtOffset: { x: 1.2, y: -0.5, z: 0 },
     vesselRotSpeed: 0.18, // High momentum spin
     railsScale: 1.35, // Expanded rails
@@ -40,7 +53,7 @@ const AGENT_3D_CONFIG = {
     primaryColor: 0x2dd4bf,
     secondaryColor: 0x0d9488,
     accentHex: "#2dd4bf",
-    cameraOffset: { x: -2.0, y: -4.0, z: 34 },
+    cameraOffset: { x: -2.0, y: -4.0, z: 33 },
     lookAtOffset: { x: 0, y: -1.5, z: 0 },
     vesselRotSpeed: 0.06,
     railsScale: 1.18,
@@ -62,16 +75,22 @@ const AGENT_3D_CONFIG = {
   },
 };
 
-export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
+export default function WorkspaceScene3D({ activeAgentId = "overview" }) {
   const containerRef = useRef(null);
   const activeAgentRef = useRef(activeAgentId);
-  activeAgentRef.current = activeAgentId;
+  const transitionPulseRef = useRef(0);
 
+  if (activeAgentRef.current !== activeAgentId) {
+    activeAgentRef.current = activeAgentId;
+    transitionPulseRef.current = 1.0;
+  }
+
+  const initialConf = AGENT_3D_CONFIG[activeAgentId] || AGENT_3D_CONFIG.overview;
   const [hudState, setHudState] = useState({
     scrollProgress: 0,
-    activeLayer: "01 // MONOLITHIC CORE",
-    activeAgentTag: AGENT_3D_CONFIG.fundamental.tag,
-    accentHex: AGENT_3D_CONFIG.fundamental.accentHex,
+    activeLayer: initialConf.tag,
+    activeAgentTag: initialConf.tag,
+    accentHex: initialConf.accentHex,
   });
 
   useEffect(() => {
@@ -312,7 +331,6 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
     // Agent transition interpolation state
     const currentPrimaryColor = new THREE.Color(0x00ff87);
     const currentSecondaryColor = new THREE.Color(0x00e5ff);
-    const targetCameraPos = new THREE.Vector3(0, 4, 38);
     const targetLookAt = new THREE.Vector3(0, 0, 0);
     const currentLookAt = new THREE.Vector3(0, 0, 0);
 
@@ -361,11 +379,16 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
 
       // Active agent configuration
       const activeConf =
-        AGENT_3D_CONFIG[activeAgentRef.current] || AGENT_3D_CONFIG.fundamental;
+        AGENT_3D_CONFIG[activeAgentRef.current] || AGENT_3D_CONFIG.overview;
+
+      // Decay transition pulse for 3D camera warp & core surge on page switch
+      transitionPulseRef.current *= 0.92;
+      if (transitionPulseRef.current < 0.005) transitionPulseRef.current = 0;
+      const pulse = transitionPulseRef.current;
 
       // Smooth color transition for environmental lighting
-      currentPrimaryColor.lerp(new THREE.Color(activeConf.primaryColor), 0.045);
-      currentSecondaryColor.lerp(new THREE.Color(activeConf.secondaryColor), 0.045);
+      currentPrimaryColor.lerp(new THREE.Color(activeConf.primaryColor), 0.055);
+      currentSecondaryColor.lerp(new THREE.Color(activeConf.secondaryColor), 0.055);
 
       dynamicPrimaryLight.color.copy(currentPrimaryColor);
       dynamicSecondaryLight.color.copy(currentSecondaryColor);
@@ -373,15 +396,15 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
 
       if (!prefersReducedMotion) {
         // --- 3D CAMERA ORBIT & BLENDED POSITIONING ---
-        // Blends scroll-driven path with active agent's focused vantage point
+        // Blends scroll-driven path with active agent's focused vantage point + transition warp
         const agentCam = activeConf.cameraOffset;
-        const targetX = targetMouseX - sp * 4 + agentCam.x * 0.7;
-        const targetY = 4 + targetMouseY - sp * 10 + agentCam.y * 0.7;
-        const targetZ = 38 - sp * 10 + (agentCam.z - 36) * 0.6;
+        const targetX = targetMouseX - sp * 4 + agentCam.x * 0.75;
+        const targetY = 4 + targetMouseY - sp * 10 + agentCam.y * 0.75;
+        const targetZ = 38 - sp * 10 + (agentCam.z - 36) * 0.6 - pulse * 4.5;
 
-        camera.position.x += (targetX - camera.position.x) * 0.05;
-        camera.position.y += (targetY - camera.position.y) * 0.05;
-        camera.position.z += (targetZ - camera.position.z) * 0.05;
+        camera.position.x += (targetX - camera.position.x) * 0.055;
+        camera.position.y += (targetY - camera.position.y) * 0.055;
+        camera.position.z += (targetZ - camera.position.z) * 0.06;
 
         const agentLook = activeConf.lookAtOffset;
         targetLookAt.set(
@@ -389,7 +412,7 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
           -sp * 5 + agentLook.y,
           agentLook.z
         );
-        currentLookAt.lerp(targetLookAt, 0.05);
+        currentLookAt.lerp(targetLookAt, 0.055);
         camera.lookAt(currentLookAt);
 
         // --- VESSEL DECOMPOSITION & AGENT LAYER EMPHASIS ---
@@ -401,26 +424,27 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
         plates.forEach((p, idx) => {
           const { baseY, separationDir } = p.userData;
           const agentSep = activeConf.platesSeparation[idx] || 0;
-          const targetY = baseY + separationDir * decompFactor + agentSep * 0.6;
-          p.position.y += (targetY - p.position.y) * 0.06;
+          const targetY = baseY + separationDir * decompFactor + agentSep * (0.65 + pulse * 0.4);
+          p.position.y += (targetY - p.position.y) * 0.065;
         });
 
         // Centerpiece rotation & elevation
-        vesselGroup.rotation.y = elapsed * activeConf.vesselRotSpeed + sp * 3.5;
+        vesselGroup.rotation.y = elapsed * activeConf.vesselRotSpeed + sp * 3.5 + pulse * 0.45;
         vesselGroup.rotation.x = Math.sin(elapsed * 0.5) * 0.05 + sp * 0.3;
         vesselGroup.position.y = 4 - sp * 8;
 
         // Concentric rails expansion & rotation
-        railsGroup.rotation.y = -elapsed * 0.05 - sp * 2.0;
-        const targetRailScale = (1.0 + sp * 0.45) * activeConf.railsScale;
-        railsGroup.scale.x += (targetRailScale - railsGroup.scale.x) * 0.04;
+        railsGroup.rotation.y = -elapsed * 0.05 - sp * 2.0 - pulse * 0.35;
+        const targetRailScale = (1.0 + sp * 0.45) * activeConf.railsScale * (1 + pulse * 0.14);
+        railsGroup.scale.x += (targetRailScale - railsGroup.scale.x) * 0.05;
         railsGroup.scale.z = railsGroup.scale.x;
 
         // Internal AI core pulsing
         coreGroup.rotation.y = -elapsed * 0.6;
-        const breath = 1.0 + Math.sin(elapsed * 2.8) * 0.09;
+        const breath = 1.0 + Math.sin(elapsed * 2.8) * 0.09 + pulse * 0.25;
         coreGroup.scale.set(breath, breath, breath);
         coreMesh.material.emissive.copy(currentPrimaryColor);
+        coreMesh.material.emissiveIntensity = activeConf.coreEmissive + pulse * 1.4;
         innerSphere.material.emissive.copy(currentSecondaryColor);
 
         // Algorithmic terrain wave
@@ -442,17 +466,9 @@ export default function WorkspaceScene3D({ activeAgentId = "fundamental" }) {
 
         // Telemetry Update Throttle
         if (Math.floor(elapsed * 20) % 4 === 0) {
-          let layerName = "01 // MONOLITHIC CORE";
-          if (sp > 0.15 && sp <= 0.38)
-            layerName = "02 // PRICE & VOLUME VECTORS";
-          else if (sp > 0.38 && sp <= 0.68)
-            layerName = activeConf.tag;
-          else if (sp > 0.68)
-            layerName = "04 // FINANCIAL STATEMENTS & CASHFLOW";
-
           setHudState({
             scrollProgress: (sp * 100).toFixed(0),
-            activeLayer: layerName,
+            activeLayer: activeConf.tag,
             activeAgentTag: activeConf.tag,
             accentHex: activeConf.accentHex,
           });

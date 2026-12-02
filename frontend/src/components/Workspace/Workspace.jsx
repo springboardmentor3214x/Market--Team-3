@@ -1,16 +1,16 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import WorkspaceScene3D from "./WorkspaceScene3D";
-import Scroll3DMotionBox from "./Scroll3DMotionBox";
 import StockSearchBar from "./StockSearchBar";
-import StockPriceChart from "./StockPriceChart";
-import FinancialStatementsView from "./FinancialStatementsView";
 import AIAgentCards from "./AIAgentCards";
 import AnimatedCounter from "./AnimatedCounter";
-import TiltCard from "./TiltCard";
 import CustomSelect from "./CustomSelect";
+import { AGENTS_META, AGENT_BY_ID } from "./agents/agentConfig";
+import FundamentalAgentPage from "./agents/FundamentalAgentPage";
+import TechnicalAgentPage from "./agents/TechnicalAgentPage";
+import NewsSentimentAgentPage from "./agents/NewsSentimentAgentPage";
+import RiskAgentPage from "./agents/RiskAgentPage";
 import {
-  TrendingUp,
   Cpu,
   Bookmark,
   History,
@@ -18,14 +18,57 @@ import {
   LogOut,
   ShieldCheck,
   CheckCircle,
-  BarChart2,
   ExternalLink,
-  Zap,
-  Info,
   Trash2,
   Check,
+  LayoutGrid,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import "./Workspace.css";
+
+const PAGE_ORDER = ["overview", "fundamental", "technical", "sentiment", "risk"];
+
+const pageTransitionVariants = {
+  enter: (direction) => ({
+    opacity: 0,
+    x: direction === 0 ? 0 : direction > 0 ? 70 : -70,
+    y: direction === 0 ? 18 : 8,
+    z: -120,
+    rotateY: direction === 0 ? 0 : direction > 0 ? 14 : -14,
+    rotateX: 4,
+    scale: 0.94,
+    filter: "blur(6px)",
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    z: 0,
+    rotateY: 0,
+    rotateX: 0,
+    scale: 1,
+    filter: "blur(0px)",
+    transition: {
+      duration: 0.5,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  },
+  exit: (direction) => ({
+    opacity: 0,
+    x: direction === 0 ? 0 : direction > 0 ? -60 : 60,
+    y: -8,
+    z: -100,
+    rotateY: direction === 0 ? 0 : direction > 0 ? -12 : 12,
+    rotateX: -3,
+    scale: 0.95,
+    filter: "blur(5px)",
+    transition: {
+      duration: 0.3,
+      ease: [0.4, 0, 1, 1],
+    },
+  }),
+};
 
 export default function Workspace({
   userEmail,
@@ -52,7 +95,23 @@ export default function Workspace({
   onFastPeriodChange,
 }) {
   const [descExpanded, setDescExpanded] = useState(false);
-  const [activeAgentId, setActiveAgentId] = useState("fundamental");
+  const [auditExpanded, setAuditExpanded] = useState(false);
+  const [activePage, setActivePage] = useState("overview"); // 'overview' | 'fundamental' | 'technical' | 'sentiment' | 'risk'
+  const [navDirection, setNavDirection] = useState(1);
+
+  const navigateToPage = (targetPage) => {
+    if (targetPage === activePage) return;
+    const currentIdx = PAGE_ORDER.indexOf(activePage);
+    const nextIdx = PAGE_ORDER.indexOf(targetPage);
+    setNavDirection(nextIdx >= currentIdx ? 1 : -1);
+    setActivePage(targetPage);
+
+    if (window.lenis) {
+      window.lenis.scrollTo(0, { duration: 0.55 });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const currentTicker = stockResult?.source_metadata?.ticker;
   const isSavedInWatchlist = watchlist?.some(
@@ -73,34 +132,41 @@ export default function Workspace({
     if (onFastPeriodChange) {
       onFastPeriodChange(newPeriod);
     } else if (stockResult?.source_metadata?.ticker) {
-      onStockSearch(null, stockResult.source_metadata.ticker, stockResult.source_metadata.exchange, newPeriod);
+      onStockSearch(
+        null,
+        stockResult.source_metadata.ticker,
+        stockResult.source_metadata.exchange,
+        newPeriod
+      );
     }
+  };
+
+  const handleQuickStockTrigger = (ticker, exch) => {
+    setSearchQuery(ticker);
+    onStockSearch(null, ticker, exch);
   };
 
   const formatMarketCap = (marketCap, currency) => {
     if (!marketCap) return "Not Available";
     const num = Number(marketCap);
     if (currency === "INR") {
-      // Format in Crores (1 Crore = 10,000,000)
       const crores = num / 1e7;
       return `₹ ${crores.toLocaleString(undefined, { maximumFractionDigits: 2 })} Cr`;
     }
-    // US / Global: Billions / Trillions
-    if (num >= 1e12) {
-      return `$ ${(num / 1e12).toFixed(2)} T`;
-    }
-    if (num >= 1e9) {
-      return `$ ${(num / 1e9).toFixed(2)} B`;
-    }
+    if (num >= 1e12) return `$ ${(num / 1e12).toFixed(2)} T`;
+    if (num >= 1e9) return `$ ${(num / 1e9).toFixed(2)} B`;
     return `$ ${(num / 1e6).toFixed(2)} M`;
   };
+
+  const activeMeta = AGENT_BY_ID[activePage];
+  const activeAccent = activeMeta?.color || "#00ff87";
 
   return (
     <div className="workspace-root">
       {/* 1. Immersive 3D Interactive WebGL Scene */}
-      <WorkspaceScene3D activeAgentId={activeAgentId} />
+      <WorkspaceScene3D activeAgentId={activePage} />
 
-      {/* 2. Ambient Radiance & Cyber Grid Overlay (Matches Login) */}
+      {/* 2. Ambient Radiance & Cyber Grid Overlay */}
       <div className="workspace-ambient">
         <div className="ws-glow ws-glow-top" />
         <div className="ws-glow ws-glow-center" />
@@ -109,7 +175,7 @@ export default function Workspace({
         <div className="ws-grid-overlay" />
       </div>
 
-      {/* 3. Foreground Content with Framer Motion Animation */}
+      {/* 3. Foreground Content */}
       <div className="workspace-content">
         {/* Top Navigation Bar */}
         <motion.nav
@@ -118,7 +184,12 @@ export default function Workspace({
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          <div className="ws-nav-brand">
+          <div
+            className="ws-nav-brand"
+            onClick={() => navigateToPage("overview")}
+            style={{ cursor: "pointer" }}
+            title="Return to Dashboard Overview"
+          >
             <div className="ws-brand-icon-box">
               <Cpu size={20} color="#00ff87" />
             </div>
@@ -156,7 +227,7 @@ export default function Workspace({
         {/* Workspace Main Grid */}
         <main className="workspace-main">
           {/* =================================================================
-              LEFT SIDEBAR: MODULE 1 (User Hub: Preferences, Watchlist, History)
+              LEFT SIDEBAR: MODULE 1 (Preferences, Watchlist, Research History)
               ================================================================= */}
           <motion.aside
             className="workspace-sidebar"
@@ -236,10 +307,7 @@ export default function Workspace({
                     <motion.div
                       key={item.id}
                       className="ws-list-item"
-                      onClick={() => {
-                        setSearchQuery(item.ticker_symbol);
-                        onStockSearch(null, item.ticker_symbol, item.exchange);
-                      }}
+                      onClick={() => handleQuickStockTrigger(item.ticker_symbol, item.exchange)}
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -289,10 +357,7 @@ export default function Workspace({
                     <motion.div
                       key={h.id}
                       className="ws-list-item"
-                      onClick={() => {
-                        setSearchQuery(h.ticker_symbol);
-                        onStockSearch(null, h.ticker_symbol, h.exchange);
-                      }}
+                      onClick={() => handleQuickStockTrigger(h.ticker_symbol, h.exchange)}
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.98 }}
                     >
@@ -308,7 +373,7 @@ export default function Workspace({
           </motion.aside>
 
           {/* =================================================================
-              RIGHT MAIN AREA: MODULE 2 (Stock Search, Recharts, Validation, Financials)
+              RIGHT MAIN AREA: PERSISTENT AGENT NAVIGATION + 3D PAGE STAGE
               ================================================================= */}
           <motion.div
             className="workspace-body"
@@ -316,338 +381,516 @@ export default function Workspace({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.2, ease: "easeOut" }}
           >
-            {/* 1. Publicly Traded Company Search with Autocomplete (Requirement 3) */}
-            <StockSearchBar
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              onSearch={onStockSearch}
-              loading={loading}
-              market={market}
-              setMarket={setMarket}
-              searchError={searchError}
-            />
-
-            {/* AI Agent Swarm Architecture (Requirement 5) */}
-            {!stockResult && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.15 }}
-              >
-                <AIAgentCards
-                  agentAnalysis={agentAnalysis}
-                  agentLoading={agentLoading}
-                  onRunAnalysis={onRunAgentAnalysis}
-                  ticker={searchQuery}
-                  currency={market === "NSE" || market === "BSE" ? "INR" : "USD"}
-                  activeAgentId={activeAgentId}
-                  onSelectAgent={setActiveAgentId}
-                />
-              </motion.div>
-            )}
-
-            {/* 2. Stock Result Sections */}
-            <AnimatePresence>
-              {stockResult && (
-                <motion.div
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 30 }}
-                  transition={{ duration: 0.6 }}
+            {/* Persistent Agent Navigation Dock */}
+            <div
+              className="ws-page-nav-dock"
+              style={{ borderColor: `${activeAccent}35` }}
+            >
+              <div className="ws-page-nav-tabs">
+                <button
+                  type="button"
+                  onClick={() => navigateToPage("overview")}
+                  className={`ws-page-nav-tab ${activePage === "overview" ? "active" : ""}`}
                 >
-                  {/* Company Profile Header Card (Requirement 6 & 9) */}
-                  <motion.div
-                    className="ws-glass-card"
-                    initial={{ opacity: 0, y: 24 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, amount: 0.15 }}
-                    transition={{ duration: 0.55, ease: "easeOut" }}
-                  >
-                    <div className="ws-company-header">
-                      <div className="ws-company-title-area">
-                        <h2>
-                          <span>{stockResult.source_metadata.company_name}</span>
-                          <span className="ticker-highlight">
-                            ({stockResult.source_metadata.ticker})
-                          </span>
-                        </h2>
-                        <p className="ws-company-sector">
-                          Sector:{" "}
-                          <strong style={{ color: "var(--ws-text-primary)" }}>
-                            {stockResult.company_profile.sector || "Not Available"}
-                          </strong>{" "}
-                          | Industry:{" "}
-                          <strong style={{ color: "var(--ws-text-primary)" }}>
-                            {stockResult.company_profile.industry || "Not Available"}
-                          </strong>
-                        </p>
-                      </div>
-
-                      {isSavedInWatchlist ? (
-                        <motion.button
-                          className="ws-btn-outline ws-btn-watchlist in-watchlist"
-                          onClick={() => {
-                            if (onRemoveFromWatchlist) {
-                              const match = watchlist?.find(
-                                (item) =>
-                                  item.ticker_symbol?.toUpperCase() === currentTicker?.toUpperCase() ||
-                                  item.ticker_symbol?.split(".")[0]?.toUpperCase() === currentTicker?.split(".")[0]?.toUpperCase()
-                              );
-                              onRemoveFromWatchlist(match?.id, currentTicker);
-                            }
-                          }}
-                          whileHover={{ scale: 1.03 }}
-                          whileTap={{ scale: 0.97 }}
-                          title="Click to remove from favorites"
-                        >
-                          <Check size={14} color="#00ff87" />
-                          <span>Saved in Watchlist (Remove)</span>
-                        </motion.button>
-                      ) : (
-                        <motion.button
-                          className="ws-btn-outline"
-                          onClick={onAddToWatchlist}
-                          whileHover={{ scale: 1.04 }}
-                          whileTap={{ scale: 0.96 }}
-                        >
-                          <Bookmark size={14} />
-                          <span>+ Add to Watchlist</span>
-                        </motion.button>
-                      )}
-                    </div>
-
-                    {/* Key Corporate Metrics Badges (Requirement 6) */}
-                    <div className="ws-badge-row">
-                      <span className="ws-badge">
-                        Exchange: <strong>{stockResult.source_metadata.exchange}</strong>
-                      </span>
-                      <span className="ws-badge">
-                        Currency: <strong>{stockResult.source_metadata.currency}</strong>
-                      </span>
-                      <span className="ws-badge">
-                        Market Cap:{" "}
-                        <strong style={{ color: "var(--ws-accent-green)" }}>
-                          {formatMarketCap(
-                            stockResult.company_profile.market_cap,
-                            stockResult.source_metadata.currency
-                          )}
-                        </strong>
-                      </span>
-                      {stockResult.company_profile.website && stockResult.company_profile.website !== "Not Available" && (
-                        <a
-                          href={stockResult.company_profile.website}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ws-badge ws-website-link"
-                        >
-                          Website: <strong>{stockResult.company_profile.website.replace(/^https?:\/\//, "")}</strong>
-                          <ExternalLink size={12} style={{ marginLeft: 4 }} />
-                        </a>
-                      )}
-                    </div>
-
-                    {/* Data Source & Timestamp Tracking (Requirement 9) */}
-                    <div className="ws-tracking-pill">
-                      <div className="ws-live-pulse" />
-                      <span>Data Provider: <strong>{stockResult.source_metadata.data_source}</strong></span>
-                      <span className="ws-tracking-divider">•</span>
-                      <span>UTC Retrieved: <strong>{new Date(stockResult.source_metadata.retrieved_at).toUTCString()}</strong></span>
-                      {stockResult.source_metadata.source_url && (
-                        <>
-                          <span className="ws-tracking-divider">•</span>
-                          <a
-                            href={stockResult.source_metadata.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="ws-source-link"
-                          >
-                            Source Link <ExternalLink size={11} />
-                          </a>
-                        </>
-                      )}
-                    </div>
-
-                    {stockResult.company_profile.description && (
-                      <div className="ws-company-desc">
-                        <p style={{ margin: 0 }}>
-                          {formatDescription(stockResult.company_profile.description, descExpanded)}
-                        </p>
-                        {stockResult.company_profile.description.length > 350 && (
-                          <button
-                            type="button"
-                            className="ws-read-more-btn"
-                            onClick={() => setDescExpanded((prev) => !prev)}
-                          >
-                            {descExpanded ? "Show Less ↑" : "Show More Description ↓"}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </motion.div>
-
-                  {/* 3. Interactive Recharts Price & Volume Chart (Requirement 1 & 4) */}
-                  <Scroll3DMotionBox tag="3D MOMENTUM // RECHARTS OHLCV">
-                    <StockPriceChart
-                      ohlcvData={stockResult.ohlcv_data}
-                      currency={stockResult.source_metadata.currency}
-                      activePeriod={period}
-                      onPeriodChange={handlePeriodChange}
-                      loading={loading}
-                      chartLoading={chartLoading}
+                  {activePage === "overview" && (
+                    <motion.span
+                      layoutId="wsActiveDockPill"
+                      className="ws-page-nav-active-bg"
+                      style={{
+                        background: "rgba(0, 255, 135, 0.16)",
+                        borderColor: "rgba(0, 255, 135, 0.55)",
+                        boxShadow: "0 0 18px rgba(0, 255, 135, 0.22)",
+                      }}
+                      transition={{ type: "spring", stiffness: 360, damping: 28 }}
                     />
-                  </Scroll3DMotionBox>
+                  )}
+                  <LayoutGrid size={14} />
+                  <span>Overview</span>
+                </button>
 
-                  {/* Multi-Agent Swarm Section (Requirement 5) */}
-                  <Scroll3DMotionBox tag="3D AGENT SWARM // 4 AUTONOMOUS AGENTS">
+                {AGENTS_META.map((agent) => {
+                  const Icon = agent.icon;
+                  const isActive = activePage === agent.id;
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      onClick={() => navigateToPage(agent.id)}
+                      className={`ws-page-nav-tab ${isActive ? "active" : ""}`}
+                      style={{ color: isActive ? agent.color : undefined }}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="wsActiveDockPill"
+                          className="ws-page-nav-active-bg"
+                          style={{
+                            background: `rgba(${agent.rgb}, 0.16)`,
+                            borderColor: `${agent.color}99`,
+                            boxShadow: `0 0 18px rgba(${agent.rgb}, 0.25)`,
+                          }}
+                          transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                        />
+                      )}
+                      <Icon size={13} color={isActive ? agent.color : "#94a3b8"} />
+                      <span>
+                        {agent.number} {agent.shortName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {stockResult?.source_metadata?.ticker && (
+                <div
+                  className="ws-dock-stock-pill"
+                  onClick={() => navigateToPage("overview")}
+                  title="Active researched company (click for Overview)"
+                >
+                  <span className="ws-live-pulse" />
+                  <strong>{stockResult.source_metadata.ticker}</strong>
+                  <span className="ws-dock-stock-exch">
+                    {stockResult.source_metadata.exchange}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* 3D Perspective Stage for Smooth Page Transitions */}
+            <div className="ws-3d-page-stage">
+              <AnimatePresence mode="wait" custom={navDirection}>
+                {activePage === "overview" && (
+                  <motion.div
+                    key="page-overview"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    {/* 1. Stock Search Bar */}
+                    <StockSearchBar
+                      searchQuery={searchQuery}
+                      setSearchQuery={setSearchQuery}
+                      onSearch={onStockSearch}
+                      loading={loading}
+                      market={market}
+                      setMarket={setMarket}
+                      searchError={searchError}
+                    />
+
+                    {/* 2. Loaded Company Summary + Compact Expandable Audit */}
+                    <AnimatePresence>
+                      {stockResult && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 18 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 18 }}
+                          transition={{ duration: 0.45 }}
+                        >
+                          <div className="ws-glass-card">
+                            <div className="ws-company-header">
+                              <div className="ws-company-title-area">
+                                <h2>
+                                  <span>{stockResult.source_metadata.company_name}</span>
+                                  <span className="ticker-highlight">
+                                    ({stockResult.source_metadata.ticker})
+                                  </span>
+                                </h2>
+                                <p className="ws-company-sector">
+                                  Sector:{" "}
+                                  <strong style={{ color: "var(--ws-text-primary)" }}>
+                                    {stockResult.company_profile.sector || "Not Available"}
+                                  </strong>{" "}
+                                  | Industry:{" "}
+                                  <strong style={{ color: "var(--ws-text-primary)" }}>
+                                    {stockResult.company_profile.industry || "Not Available"}
+                                  </strong>
+                                </p>
+                              </div>
+
+                              {isSavedInWatchlist ? (
+                                <motion.button
+                                  className="ws-btn-outline ws-btn-watchlist in-watchlist"
+                                  onClick={() => {
+                                    if (onRemoveFromWatchlist) {
+                                      const match = watchlist?.find(
+                                        (item) =>
+                                          item.ticker_symbol?.toUpperCase() === currentTicker?.toUpperCase() ||
+                                          item.ticker_symbol?.split(".")[0]?.toUpperCase() ===
+                                            currentTicker?.split(".")[0]?.toUpperCase()
+                                      );
+                                      onRemoveFromWatchlist(match?.id, currentTicker);
+                                    }
+                                  }}
+                                  whileHover={{ scale: 1.03 }}
+                                  whileTap={{ scale: 0.97 }}
+                                  title="Click to remove from favorites"
+                                >
+                                  <Check size={14} color="#00ff87" />
+                                  <span>Saved in Watchlist (Remove)</span>
+                                </motion.button>
+                              ) : (
+                                <motion.button
+                                  className="ws-btn-outline"
+                                  onClick={onAddToWatchlist}
+                                  whileHover={{ scale: 1.04 }}
+                                  whileTap={{ scale: 0.96 }}
+                                >
+                                  <Bookmark size={14} />
+                                  <span>+ Add to Watchlist</span>
+                                </motion.button>
+                              )}
+                            </div>
+
+                            <div className="ws-badge-row">
+                              <span className="ws-badge">
+                                Exchange: <strong>{stockResult.source_metadata.exchange}</strong>
+                              </span>
+                              <span className="ws-badge">
+                                Currency: <strong>{stockResult.source_metadata.currency}</strong>
+                              </span>
+                              <span className="ws-badge">
+                                Market Cap:{" "}
+                                <strong style={{ color: "var(--ws-accent-green)" }}>
+                                  {formatMarketCap(
+                                    stockResult.company_profile.market_cap,
+                                    stockResult.source_metadata.currency
+                                  )}
+                                </strong>
+                              </span>
+                              {stockResult.company_profile.website &&
+                                stockResult.company_profile.website !== "Not Available" && (
+                                  <a
+                                    href={stockResult.company_profile.website}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="ws-badge ws-website-link"
+                                  >
+                                    Website:{" "}
+                                    <strong>
+                                      {stockResult.company_profile.website.replace(/^https?:\/\//, "")}
+                                    </strong>
+                                    <ExternalLink size={12} style={{ marginLeft: 4 }} />
+                                  </a>
+                                )}
+                            </div>
+
+                            <div className="ws-tracking-pill">
+                              <div className="ws-live-pulse" />
+                              <span>
+                                Data Provider:{" "}
+                                <strong>{stockResult.source_metadata.data_source}</strong>
+                              </span>
+                              <span className="ws-tracking-divider">•</span>
+                              <span>
+                                UTC Retrieved:{" "}
+                                <strong>
+                                  {new Date(stockResult.source_metadata.retrieved_at).toUTCString()}
+                                </strong>
+                              </span>
+                              {stockResult.source_metadata.source_url && (
+                                <>
+                                  <span className="ws-tracking-divider">•</span>
+                                  <a
+                                    href={stockResult.source_metadata.source_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="ws-source-link"
+                                  >
+                                    Source Link <ExternalLink size={11} />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+
+                            {stockResult.company_profile.description && (
+                              <div className="ws-company-desc">
+                                <p style={{ margin: 0 }}>
+                                  {formatDescription(
+                                    stockResult.company_profile.description,
+                                    descExpanded
+                                  )}
+                                </p>
+                                {stockResult.company_profile.description.length > 350 && (
+                                  <button
+                                    type="button"
+                                    className="ws-read-more-btn"
+                                    onClick={() => setDescExpanded((prev) => !prev)}
+                                  >
+                                    {descExpanded ? "Show Less ↑" : "Show More Description ↓"}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Compact Expandable Data Validation Audit Bar */}
+                            {stockResult.validation_summary && (
+                              <div className="ws-compact-audit-bar">
+                                <button
+                                  type="button"
+                                  className="ws-compact-audit-toggle"
+                                  onClick={() => setAuditExpanded((prev) => !prev)}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                    <ShieldCheck size={15} color="#00ff87" />
+                                    <span>Data Quality & Validation Audit</span>
+                                    <span
+                                      className={`ws-count-badge ${
+                                        stockResult.validation_summary.status === "PASS"
+                                          ? "status-pass"
+                                          : ""
+                                      }`}
+                                    >
+                                      {stockResult.validation_summary.status} •{" "}
+                                      {stockResult.validation_summary.valid_records_returned} Valid Records
+                                    </span>
+                                  </div>
+                                  <span className="ws-audit-expand-label">
+                                    {auditExpanded ? (
+                                      <>
+                                        Hide Details <ChevronUp size={14} />
+                                      </>
+                                    ) : (
+                                      <>
+                                        Inspect Audit <ChevronDown size={14} />
+                                      </>
+                                    )}
+                                  </span>
+                                </button>
+
+                                <AnimatePresence>
+                                  {auditExpanded && (
+                                    <motion.div
+                                      initial={{ opacity: 0, height: 0 }}
+                                      animate={{ opacity: 1, height: "auto" }}
+                                      exit={{ opacity: 0, height: 0 }}
+                                      transition={{ duration: 0.25 }}
+                                      style={{ overflow: "hidden" }}
+                                    >
+                                      <div className="ws-stats-grid" style={{ marginTop: 14 }}>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">Initial Downloaded</span>
+                                          <span className="ws-stat-val">
+                                            <AnimatedCounter
+                                              value={stockResult.validation_summary.initial_records}
+                                            />
+                                          </span>
+                                        </div>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">Valid OHLCV Records</span>
+                                          <span className="ws-stat-val positive">
+                                            <AnimatedCounter
+                                              value={
+                                                stockResult.validation_summary.valid_records_returned
+                                              }
+                                            />
+                                          </span>
+                                        </div>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">
+                                            Duplicate Dates Filtered
+                                          </span>
+                                          <span className="ws-stat-val">
+                                            <AnimatedCounter
+                                              value={
+                                                stockResult.validation_summary.duplicates_removed
+                                              }
+                                            />
+                                          </span>
+                                        </div>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">
+                                            Invalid Dates Dropped
+                                          </span>
+                                          <span className="ws-stat-val">
+                                            <AnimatedCounter
+                                              value={
+                                                stockResult.validation_summary.invalid_dates_dropped ||
+                                                0
+                                              }
+                                            />
+                                          </span>
+                                        </div>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">
+                                            Missing Values Detected
+                                          </span>
+                                          <span className="ws-stat-val">
+                                            <AnimatedCounter
+                                              value={
+                                                stockResult.validation_summary
+                                                  .missing_values_detected ||
+                                                stockResult.validation_summary
+                                                  .missing_values_filled ||
+                                                0
+                                              }
+                                            />
+                                          </span>
+                                        </div>
+                                        <div className="ws-stat-card">
+                                          <span className="ws-stat-label">
+                                            Inconsistent Prices Dropped
+                                          </span>
+                                          <span className="ws-stat-val">
+                                            <AnimatedCounter
+                                              value={
+                                                stockResult.validation_summary
+                                                  .inconsistent_rows_dropped
+                                              }
+                                            />
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {/* 3. The 4 Agent Options Grid (Click to navigate to dedicated Agent Page) */}
                     <AIAgentCards
                       agentAnalysis={agentAnalysis}
                       agentLoading={agentLoading}
+                      hasStock={Boolean(stockResult)}
                       onRunAnalysis={() =>
+                        stockResult &&
                         onRunAgentAnalysis(
                           stockResult.source_metadata.ticker,
                           stockResult.source_metadata.exchange,
                           period
                         )
                       }
-                      ticker={stockResult.source_metadata.ticker}
-                      currency={stockResult.source_metadata.currency}
-                      activeAgentId={activeAgentId}
-                      onSelectAgent={setActiveAgentId}
+                      onOpenAgentPage={(agentId) => navigateToPage(agentId)}
                     />
-                  </Scroll3DMotionBox>
+                  </motion.div>
+                )}
 
-                  {/* 4. Data Validation & Quality Summary Card (Requirement 8) */}
-                  <Scroll3DMotionBox tag="3D AUDIT // DATA QUALITY">
-                    <div className="ws-glass-card">
-                      <div className="ws-card-header">
-                        <div className="ws-card-title">
-                          <ShieldCheck size={16} className="ws-card-title-icon" />
-                          <span>Data Quality & Validation Audit</span>
-                        </div>
-                        <span
-                          className={`ws-count-badge ${
-                            stockResult.validation_summary.status === "PASS" ? "status-pass" : ""
-                          }`}
-                        >
-                          Status: {stockResult.validation_summary.status}
-                        </span>
-                      </div>
-
-                      <div className="ws-stats-grid">
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Initial Downloaded</span>
-                          <span className="ws-stat-val">
-                            <AnimatedCounter value={stockResult.validation_summary.initial_records} />
-                          </span>
-                        </div>
-
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Valid OHLCV Records</span>
-                          <span className="ws-stat-val positive">
-                            <AnimatedCounter value={stockResult.validation_summary.valid_records_returned} />
-                          </span>
-                        </div>
-
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Duplicate Dates Filtered</span>
-                          <span className="ws-stat-val">
-                            <AnimatedCounter value={stockResult.validation_summary.duplicates_removed} />
-                          </span>
-                        </div>
-
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Invalid Dates Dropped</span>
-                          <span className="ws-stat-val">
-                            <AnimatedCounter value={stockResult.validation_summary.invalid_dates_dropped || 0} />
-                          </span>
-                        </div>
-
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Missing Values Detected</span>
-                          <span className="ws-stat-val">
-                            <AnimatedCounter
-                              value={
-                                stockResult.validation_summary.missing_values_detected ||
-                                stockResult.validation_summary.missing_values_filled ||
-                                0
-                              }
-                            />
-                          </span>
-                        </div>
-
-                        <div className="ws-stat-card">
-                          <span className="ws-stat-label">Inconsistent Prices Dropped</span>
-                          <span className="ws-stat-val">
-                            <AnimatedCounter value={stockResult.validation_summary.inconsistent_rows_dropped} />
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </Scroll3DMotionBox>
-
-                  {/* 5. Historical OHLCV Data Table (Requirement 5) */}
-                  <Scroll3DMotionBox tag="3D DATA STREAM // STRUCTURED OHLCV">
-                    <div className="ws-glass-card">
-                      <div className="ws-card-header">
-                        <div className="ws-card-title">
-                          <BarChart2 size={16} className="ws-card-title-icon" />
-                          <span>
-                            Structured OHLCV Historical Prices ({stockResult.source_metadata.currency})
-                          </span>
-                        </div>
-                        <span className="ws-count-badge">
-                          <AnimatedCounter value={stockResult.ohlcv_data.length} /> Trading Days
-                        </span>
-                      </div>
-
-                      <div className="ws-table-container">
-                        <table className="ws-table">
-                          <thead>
-                            <tr>
-                              <th>Trading Date</th>
-                              <th>Open</th>
-                              <th>High</th>
-                              <th>Low</th>
-                              <th>Close</th>
-                              <th>Adj Close</th>
-                              <th>Volume</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {stockResult.ohlcv_data
-                              .slice()
-                              .reverse()
-                              .slice(0, 30)
-                              .map((row, idx) => (
-                                <tr key={idx}>
-                                  <td>{row.trading_date}</td>
-                                  <td>{Number(row.Open).toFixed(2)}</td>
-                                  <td>{Number(row.High).toFixed(2)}</td>
-                                  <td>{Number(row.Low).toFixed(2)}</td>
-                                  <td className="highlight-price">
-                                    {Number(row.Close).toFixed(2)}
-                                  </td>
-                                  <td>{row["Adj Close"] ? Number(row["Adj Close"]).toFixed(2) : "-"}</td>
-                                  <td>{Number(row.Volume).toLocaleString()}</td>
-                                </tr>
-                              ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </Scroll3DMotionBox>
-
-                  {/* 6. Corporate Financial Statements (Annual & Quarterly) (Requirement 7) */}
-                  <Scroll3DMotionBox tag="3D FINANCIAL ENGINE // STATEMENTS">
-                    <FinancialStatementsView
-                      financialStatements={stockResult.financial_statements}
-                      ticker={stockResult.source_metadata.ticker}
-                      currency={stockResult.source_metadata.currency}
+                {activePage === "fundamental" && (
+                  <motion.div
+                    key="page-fundamental"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    <FundamentalAgentPage
+                      stockResult={stockResult}
+                      fundamentalData={agentAnalysis?.fundamental}
+                      agentLoading={agentLoading}
+                      market={market}
+                      onNavigate={navigateToPage}
+                      onQuickSearch={handleQuickStockTrigger}
+                      onRunAnalysis={() =>
+                        stockResult &&
+                        onRunAgentAnalysis(
+                          stockResult.source_metadata.ticker,
+                          stockResult.source_metadata.exchange,
+                          period
+                        )
+                      }
                     />
-                  </Scroll3DMotionBox>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  </motion.div>
+                )}
+
+                {activePage === "technical" && (
+                  <motion.div
+                    key="page-technical"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    <TechnicalAgentPage
+                      stockResult={stockResult}
+                      technicalData={agentAnalysis?.technical}
+                      agentLoading={agentLoading}
+                      market={market}
+                      period={period}
+                      onPeriodChange={handlePeriodChange}
+                      loading={loading}
+                      chartLoading={chartLoading}
+                      onNavigate={navigateToPage}
+                      onQuickSearch={handleQuickStockTrigger}
+                      onRunAnalysis={() =>
+                        stockResult &&
+                        onRunAgentAnalysis(
+                          stockResult.source_metadata.ticker,
+                          stockResult.source_metadata.exchange,
+                          period
+                        )
+                      }
+                    />
+                  </motion.div>
+                )}
+
+                {activePage === "sentiment" && (
+                  <motion.div
+                    key="page-sentiment"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    <NewsSentimentAgentPage
+                      stockResult={stockResult}
+                      newsData={agentAnalysis?.news}
+                      agentLoading={agentLoading}
+                      market={market}
+                      onNavigate={navigateToPage}
+                      onQuickSearch={handleQuickStockTrigger}
+                      onRunAnalysis={() =>
+                        stockResult &&
+                        onRunAgentAnalysis(
+                          stockResult.source_metadata.ticker,
+                          stockResult.source_metadata.exchange,
+                          period
+                        )
+                      }
+                    />
+                  </motion.div>
+                )}
+
+                {activePage === "risk" && (
+                  <motion.div
+                    key="page-risk"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    <RiskAgentPage
+                      stockResult={stockResult}
+                      riskData={agentAnalysis?.risk}
+                      agentLoading={agentLoading}
+                      market={market}
+                      onNavigate={navigateToPage}
+                      onQuickSearch={handleQuickStockTrigger}
+                      onRunAnalysis={() =>
+                        stockResult &&
+                        onRunAgentAnalysis(
+                          stockResult.source_metadata.ticker,
+                          stockResult.source_metadata.exchange,
+                          period
+                        )
+                      }
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </motion.div>
         </main>
       </div>
