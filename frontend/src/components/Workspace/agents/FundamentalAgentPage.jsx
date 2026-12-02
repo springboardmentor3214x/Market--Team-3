@@ -24,14 +24,15 @@ import AnimatedCounter from "../AnimatedCounter";
 const formatCompactCurrency = (val, currency = "USD") => {
   if (val === null || val === undefined || Number.isNaN(Number(val))) return "N/A";
   const num = Number(val);
+  const sym = currency === "INR" ? "₹" : currency === "USD" ? "$" : `${currency} `;
   if (currency === "INR") {
     const crores = num / 1e7;
     if (Math.abs(crores) >= 1) return `₹${crores.toFixed(1)} Cr`;
   }
-  if (Math.abs(num) >= 1e12) return `${(num / 1e12).toFixed(2)} T`;
-  if (Math.abs(num) >= 1e9) return `${(num / 1e9).toFixed(2)} B`;
-  if (Math.abs(num) >= 1e6) return `${(num / 1e6).toFixed(2)} M`;
-  return num.toLocaleString();
+  if (Math.abs(num) >= 1e12) return `${sym}${(num / 1e12).toFixed(2)} T`;
+  if (Math.abs(num) >= 1e9) return `${sym}${(num / 1e9).toFixed(2)} B`;
+  if (Math.abs(num) >= 1e6) return `${sym}${(num / 1e6).toFixed(2)} M`;
+  return `${sym}${num.toLocaleString()}`;
 };
 
 const getRatingColor = (rating) => {
@@ -52,6 +53,7 @@ export default function FundamentalAgentPage({
 }) {
   const ticker = stockResult?.source_metadata?.ticker || fundamentalData?.ticker || "";
   const currency = stockResult?.source_metadata?.currency || fundamentalData?.currency || "USD";
+  const finCurrency = fundamentalData?.financial_currency || currency;
   const ratios = fundamentalData?.ratios || {};
   const hist = fundamentalData?.historical_comparison || {};
   const missingFields = fundamentalData?.missing_data_fields || [];
@@ -196,7 +198,7 @@ export default function FundamentalAgentPage({
                 <div className="ws-card-header">
                   <div className="ws-card-title">
                     <BarChart3 size={16} color="#00ff87" />
-                    <span>Historical Revenue & Net Income Trajectory ({currency})</span>
+                    <span>Historical Revenue & Net Income Trajectory ({finCurrency})</span>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {hist.revenue_growth_yoy != null && (
@@ -232,10 +234,10 @@ export default function FundamentalAgentPage({
                       <YAxis
                         stroke="#64748b"
                         fontSize={11}
-                        tickFormatter={(v) => formatCompactCurrency(v, currency)}
+                        tickFormatter={(v) => formatCompactCurrency(v, finCurrency)}
                       />
                       <Tooltip
-                        formatter={(val) => formatCompactCurrency(val, currency)}
+                        formatter={(val) => formatCompactCurrency(val, finCurrency)}
                         contentStyle={{
                           background: "rgba(10, 18, 28, 0.96)",
                           border: "1px solid #00ff87",

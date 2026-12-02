@@ -444,6 +444,7 @@ class FundamentalAnalysisAgent:
             ticker=clean_ticker,
             company_name=company_name,
             currency=currency,
+            financial_currency=fin_currency or currency,
             market_cap=market_cap,
             ratios=ratios,
             profitability_assessment=profitability_assessment,

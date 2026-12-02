@@ -45,6 +45,7 @@ class FundamentalAnalysisOutput(BaseModel):
     ticker: str
     company_name: str
     currency: str
+    financial_currency: Optional[str] = None
     market_cap: Optional[float] = None
     ratios: FinancialRatios
     profitability_assessment: str
