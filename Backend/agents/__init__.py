@@ -12,6 +12,7 @@ from agents.fundamental_agent import FundamentalAnalysisAgent
 from agents.technical_agent import TechnicalAnalysisAgent
 from agents.news_agent import NewsSentimentAnalysisAgent
 from agents.risk_agent import RiskAnalysisAgent
+from agents.supervisor_agent import SupervisorAgent
 from agents.agent_orchestrator import agent_orchestrator, MultiAgentOrchestrator
 from agents.schemas import (
     FundamentalAnalysisOutput,
@@ -19,6 +20,10 @@ from agents.schemas import (
     NewsSentimentOutput,
     RiskAnalysisOutput,
     MultiAgentAnalysisResponse,
+    AgentExecutionRecord,
+    ConflictWarning,
+    SupervisorWorkflowLogEntry,
+    SupervisorResearchPackage,
 )
 
 __all__ = [
@@ -26,6 +31,7 @@ __all__ = [
     "TechnicalAnalysisAgent",
     "NewsSentimentAnalysisAgent",
     "RiskAnalysisAgent",
+    "SupervisorAgent",
     "agent_orchestrator",
     "MultiAgentOrchestrator",
     "FundamentalAnalysisOutput",
@@ -33,4 +39,8 @@ __all__ = [
     "NewsSentimentOutput",
     "RiskAnalysisOutput",
     "MultiAgentAnalysisResponse",
+    "AgentExecutionRecord",
+    "ConflictWarning",
+    "SupervisorWorkflowLogEntry",
+    "SupervisorResearchPackage",
 ]

@@ -13,12 +13,14 @@ from agents.fundamental_agent import FundamentalAnalysisAgent
 from agents.technical_agent import TechnicalAnalysisAgent
 from agents.news_agent import NewsSentimentAnalysisAgent
 from agents.risk_agent import RiskAnalysisAgent
+from agents.supervisor_agent import SupervisorAgent
 from agents.schemas import (
     FundamentalAnalysisOutput,
     TechnicalAnalysisOutput,
     NewsSentimentOutput,
     RiskAnalysisOutput,
     MultiAgentAnalysisResponse,
+    SupervisorResearchPackage,
 )
 
 
@@ -28,6 +30,12 @@ class MultiAgentOrchestrator:
         self.technical_agent = TechnicalAnalysisAgent()
         self.news_agent = NewsSentimentAnalysisAgent()
         self.risk_agent = RiskAnalysisAgent()
+        self.supervisor_agent = SupervisorAgent(
+            fundamental_agent=self.fundamental_agent,
+            technical_agent=self.technical_agent,
+            news_agent=self.news_agent,
+            risk_agent=self.risk_agent,
+        )
 
     def run_fundamental(self, ticker: str, exchange: str = "NSE") -> FundamentalAnalysisOutput:
         return self.fundamental_agent.analyze(ticker=ticker, exchange=exchange)
@@ -104,6 +112,28 @@ class MultiAgentOrchestrator:
             technical=tech_res,
             news=news_res,
             risk=risk_res,
+        )
+
+    def run_supervisor(
+        self,
+        ticker: str = "",
+        exchange: str = "NSE",
+        period: str = "6mo",
+        query: Optional[str] = None,
+        requested_agents: Optional[list[str]] = None,
+        max_retries: Optional[int] = None,
+    ) -> SupervisorResearchPackage:
+        """
+        Executes Module 7 LangGraph Supervisor workflow with validation,
+        bounded retries, conflict detection, and failure-safe packaging.
+        """
+        return self.supervisor_agent.run(
+            ticker=ticker,
+            exchange=exchange,
+            period=period,
+            query=query,
+            requested_agents=requested_agents,
+            max_retries=max_retries,
         )
 
 

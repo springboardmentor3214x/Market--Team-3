@@ -486,3 +486,31 @@ def get_full_multi_agent_analysis(
         return agent_orchestrator.run_all(ticker=ticker, exchange=market, period=period)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Multi-agent analysis failed: {str(e)}")
+
+
+@app.get("/api/agents/supervisor", tags=["Module 7: Supervisor Agent"])
+def get_supervisor_multi_agent_research(
+    ticker: str = Query("", description="Stock ticker symbol (e.g. INFY.NS, AAPL)"),
+    market: str = Query("NSE", description="Market context: NSE, BSE, NYSE, NASDAQ"),
+    period: str = Query("6mo", description="Historical period: 1mo, 3mo, 6mo, 1y, 5y"),
+    query: Optional[str] = Query(None, description="Optional natural-language stock research query"),
+    agents: Optional[str] = Query(None, description="Optional comma-separated agents: fundamental,technical,news,risk"),
+    max_retries: int = Query(2, ge=0, le=3, description="Maximum bounded retries per failed agent"),
+):
+    """
+    Module 7 - Supervisor Agent & LangGraph Multi-Agent Orchestration:
+    Plans, coordinates, validates, retries, and packages outputs from all 4 specialized agents
+    with conflict detection and explicit limitation reporting for Module 8 report generation.
+    """
+    try:
+        requested_agents = [a.strip() for a in agents.split(",") if a.strip()] if agents else None
+        return agent_orchestrator.run_supervisor(
+            ticker=ticker,
+            exchange=market,
+            period=period,
+            query=query,
+            requested_agents=requested_agents,
+            max_retries=max_retries,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Supervisor orchestration failed: {str(e)}")

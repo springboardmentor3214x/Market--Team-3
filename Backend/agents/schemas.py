@@ -251,3 +251,64 @@ class MultiAgentAnalysisResponse(BaseModel):
     news: NewsSentimentOutput
     risk: RiskAnalysisOutput
     generated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+# =============================================================================
+# 7. Module 7: Supervisor Agent & Multi-Agent Orchestration Schemas
+# =============================================================================
+
+class AgentExecutionRecord(BaseModel):
+    agent_name: str
+    status: str = Field(..., description="pending, running, completed, incomplete, failed, skipped")
+    attempts: int = 0
+    max_retries: int = 2
+    is_valid: bool = False
+    validation_issues: List[str] = Field(default_factory=list)
+    missing_fields: List[str] = Field(default_factory=list)
+    error_message: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class ConflictWarning(BaseModel):
+    source: str = Field(..., description="supervisor_cross_agent, news_internal, risk_divergence")
+    severity: str = Field("Medium", description="High, Medium, Low")
+    description: str
+    agents_involved: List[str] = Field(default_factory=list)
+
+
+class SupervisorWorkflowLogEntry(BaseModel):
+    step: str
+    node: str
+    status: str
+    message: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+
+class SupervisorResearchPackage(BaseModel):
+    """
+    Validated multi-agent research package produced by the Module 7 Supervisor Agent
+    and ready for consumption by Module 8 (Research Report Generation).
+    """
+    supervisor_id: str = "supervisor_agent"
+    request_query: Optional[str] = None
+    ticker: str
+    company_name: str
+    currency: str
+    exchange: str
+    period: str
+    planned_agents: List[str] = Field(default_factory=list)
+    workflow_status: str = Field(..., description="completed, partial_success, failed")
+    ready_for_report: bool = True
+    agent_execution: Dict[str, AgentExecutionRecord] = Field(default_factory=dict)
+    fundamental: Optional[FundamentalAnalysisOutput] = None
+    technical: Optional[TechnicalAnalysisOutput] = None
+    news: Optional[NewsSentimentOutput] = None
+    risk: Optional[RiskAnalysisOutput] = None
+    conflicts: List[ConflictWarning] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+    missing_data: List[str] = Field(default_factory=list)
+    limitations: List[str] = Field(default_factory=list)
+    execution_log: List[SupervisorWorkflowLogEntry] = Field(default_factory=list)
+    supervisor_summary: str
+    generated_at: datetime = Field(default_factory=datetime.utcnow)
