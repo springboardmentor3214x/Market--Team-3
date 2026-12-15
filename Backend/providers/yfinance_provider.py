@@ -237,25 +237,33 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
         valid_periods = ["1mo", "3mo", "6mo", "1y", "5y", "max"]
         p = period if period in valid_periods else "6mo"
 
-        candidates = TICKER_FALLBACKS.get(ticker.upper(), [ticker])
+        upper_ticker = ticker.upper()
+        candidates = list(TICKER_FALLBACKS.get(upper_ticker, [upper_ticker]))
+        # Yahoo Finance often returns only 1 row for .BO (BSE) tickers; add .NS as fallback
+        if upper_ticker.endswith(".BO"):
+            ns_alt = upper_ticker[:-3] + ".NS"
+            if ns_alt not in candidates:
+                candidates.append(ns_alt)
+
+        best_df = pd.DataFrame()
         for cand in candidates:
-            try:
-                df = yf.Ticker(cand).history(period=p)
-                if df is not None and not df.empty:
-                    return df
-            except Exception:
-                pass
+            for fetcher in (
+                lambda c: yf.Ticker(c).history(period=p),
+                lambda c: yf.download(c, period=p, progress=False, auto_adjust=False),
+            ):
+                try:
+                    df = fetcher(cand)
+                    if df is not None and not df.empty:
+                        if isinstance(df.columns, pd.MultiIndex):
+                            df.columns = df.columns.get_level_values(0)
+                        if len(df) >= 10:
+                            return df
+                        if len(df) > len(best_df):
+                            best_df = df
+                except Exception:
+                    pass
 
-            try:
-                dl = yf.download(cand, period=p, progress=False, auto_adjust=False)
-                if dl is not None and not dl.empty:
-                    if isinstance(dl.columns, pd.MultiIndex):
-                        dl.columns = dl.columns.get_level_values(0)
-                    return dl
-            except Exception:
-                pass
-
-        return pd.DataFrame()
+        return best_df
 
     def get_financial_statements(self, ticker: str, frequency: str = "annual") -> Dict[str, Any]:
         """
