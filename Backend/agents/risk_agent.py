@@ -21,6 +21,7 @@ from agents.schemas import (
     TechnicalAnalysisOutput,
     NewsSentimentOutput,
 )
+from providers import active_provider
 from providers.yfinance_provider import COMMON_STOCKS
 
 
@@ -518,19 +519,14 @@ class RiskAnalysisAgent:
             or clean_ticker
         )
 
-        # Retrieve historical OHLCV from Module 2 / yfinance if not supplied
+        # Retrieve historical OHLCV from Module 2 provider (with .BO/.NS fallbacks) if not supplied
         yf_ticker = yf.Ticker(full_ticker)
         df = ohlcv_df
         if df is None or df.empty:
             try:
-                df = yf_ticker.history(period=period)
+                df = active_provider.get_historical_ohlcv(full_ticker, period)
             except Exception:
                 df = pd.DataFrame()
-            if df is None or df.empty:
-                try:
-                    df = yf.download(full_ticker, period=period, interval="1d", progress=False)
-                except Exception:
-                    df = pd.DataFrame()
 
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)

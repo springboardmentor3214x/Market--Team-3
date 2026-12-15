@@ -27,13 +27,11 @@ export default function NewsAnalysisModal({ isOpen, onClose, newsData, ticker })
   const [sourceFilter, setSourceFilter] = useState("ALL"); // ALL, official, news
   const [categoryFilter, setCategoryFilter] = useState("ALL");
 
-  if (!isOpen || !newsData) return null;
-
-  const articles = newsData.articles || [];
-  const breakdown = newsData.sentiment_breakdown || {};
-  const companyName = newsData.company_name || ticker;
-  const corporateEvents = newsData.corporate_events_detailed || [];
-  const conflictingReports = newsData.conflicting_reports || [];
+  const articles = useMemo(() => newsData?.articles || [], [newsData]);
+  const breakdown = newsData?.sentiment_breakdown || {};
+  const companyName = newsData?.company_name || ticker;
+  const corporateEvents = newsData?.corporate_events_detailed || [];
+  const conflictingReports = newsData?.conflicting_reports || [];
 
   // Extract unique categories for filter dropdown
   const availableCategories = useMemo(() => {
@@ -80,6 +78,8 @@ export default function NewsAnalysisModal({ isOpen, onClose, newsData, ticker })
       return true;
     });
   }, [articles, searchTerm, sentimentFilter, sourceFilter, categoryFilter]);
+
+  if (!isOpen || !newsData) return null;
 
   const resetFilters = () => {
     setSearchTerm("");

@@ -13,6 +13,7 @@ from typing import List, Dict, Any, Optional
 import pandas as pd
 import numpy as np
 import yfinance as yf
+from providers import active_provider
 from agents.schemas import (
     TechnicalAnalysisOutput,
     TechnicalIndicatorsSummary,
@@ -39,12 +40,12 @@ class TechnicalAnalysisAgent:
 
         currency = "INR" if exchange in ["NSE", "BSE"] else "USD"
 
-        # 1. Obtain and validate OHLCV dataset
+        # 1. Obtain and validate OHLCV dataset (uses provider fallbacks for .BO / sparse data)
         if ohlcv_df is None or ohlcv_df.empty:
-            df = yf.download(full_ticker, period=period, interval="1d", progress=False)
+            df = active_provider.get_historical_ohlcv(full_ticker, period)
             if isinstance(df.columns, pd.MultiIndex):
                 df.columns = df.columns.get_level_values(0)
-            df.reset_index(inplace=True)
+            df = df.reset_index()
             # Normalize column names
             date_col = "Date" if "Date" in df.columns else "Datetime"
             if date_col in df.columns:
