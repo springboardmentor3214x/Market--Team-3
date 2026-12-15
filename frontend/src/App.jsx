@@ -18,23 +18,18 @@ import {
 import "./App.css";
 
 function App() {
-  // --- Auth State ---
-  const rawStoredToken = localStorage.getItem("jwt_token") || "";
-  const hasValidStoredToken = isTokenValid(rawStoredToken);
-  if (rawStoredToken && !hasValidStoredToken) {
+  // --- Auth State: Always start on Login page when opening the website ---
+  const [token, setToken] = useState(() => {
     localStorage.removeItem("jwt_token");
     localStorage.removeItem("user_email");
-  }
-  const alreadyLoggedIn = hasValidStoredToken;
-  const [token, setToken] = useState(hasValidStoredToken ? rawStoredToken : "");
-  const [userEmail, setUserEmail] = useState(hasValidStoredToken ? localStorage.getItem("user_email") || "" : "");
-  const [sessionMessage, setSessionMessage] = useState(
-    rawStoredToken && !hasValidStoredToken ? "Session expired. Please log in again." : ""
-  );
+    return "";
+  });
+  const [userEmail, setUserEmail] = useState("");
+  const [sessionMessage, setSessionMessage] = useState("");
 
   // --- Cinematic Crossfade Transition State ---
-  const [showLogin, setShowLogin] = useState(!alreadyLoggedIn);
-  const [showWorkspace, setShowWorkspace] = useState(alreadyLoggedIn);
+  const [showLogin, setShowLogin] = useState(true);
+  const [showWorkspace, setShowWorkspace] = useState(false);
   const [transitionPhase, setTransitionPhase] = useState("idle"); // idle | fading | done
 
   // --- Workspace State ---
