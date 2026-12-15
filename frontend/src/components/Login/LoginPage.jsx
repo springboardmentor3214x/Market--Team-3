@@ -4,10 +4,10 @@ import FloatingStockPills from "./FloatingStockPills";
 import LoginCard from "./LoginCard";
 import RegisterModal from "./RegisterModal";
 import ForgotPasswordModal from "./ForgotPasswordModal";
-import { TrendingUp, Cpu, Layers } from "lucide-react";
+import { TrendingUp, Cpu, Layers, AlertTriangle } from "lucide-react";
 import "./Login.css";
 
-export default function LoginPage({ onLoginSuccess }) {
+export default function LoginPage({ onLoginSuccess, sessionMessage = "" }) {
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isForgotOpen, setIsForgotOpen] = useState(false);
   const [registeredEmailHint, setRegisteredEmailHint] = useState("");
@@ -43,6 +43,28 @@ export default function LoginPage({ onLoginSuccess }) {
               Your Next Investment Insight <br />
               <span className="gradient-text">Starts Here.</span>
             </h1>
+
+            {sessionMessage && (
+              <div
+                style={{
+                  marginTop: "0.75rem",
+                  marginBottom: "0.75rem",
+                  padding: "0.7rem 1rem",
+                  borderRadius: "10px",
+                  background: "rgba(239, 68, 68, 0.16)",
+                  border: "1px solid rgba(239, 68, 68, 0.45)",
+                  color: "#fca5a5",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  fontSize: "0.9rem",
+                  fontWeight: 600,
+                }}
+              >
+                <AlertTriangle size={16} />
+                <span>{sessionMessage}</span>
+              </div>
+            )}
 
             <p className="hero-subtitle">
               Access intelligent market research powered by multiple specialized AI

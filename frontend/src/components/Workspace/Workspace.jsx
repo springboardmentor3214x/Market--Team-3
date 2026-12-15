@@ -69,6 +69,7 @@ const pageTransitionVariants = {
 export default function Workspace({
   userEmail,
   onLogout,
+  onVerifySession,
   market,
   setMarket,
   period,
@@ -96,6 +97,9 @@ export default function Workspace({
   const [navDirection, setNavDirection] = useState(1);
 
   const navigateToPage = (targetPage) => {
+    if (onVerifySession && !onVerifySession()) {
+      return;
+    }
     if (targetPage === activePage) return;
     const currentIdx = PAGE_ORDER.indexOf(activePage);
     const nextIdx = PAGE_ORDER.indexOf(targetPage);

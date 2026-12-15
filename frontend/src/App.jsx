@@ -12,14 +12,25 @@ import {
   searchStockData,
   fetchStockHistory,
   fetchMultiAgentAnalysis,
+  isTokenValid,
+  verifyActiveSession,
 } from "./api";
 import "./App.css";
 
 function App() {
   // --- Auth State ---
-  const alreadyLoggedIn = !!localStorage.getItem("jwt_token");
-  const [token, setToken] = useState(localStorage.getItem("jwt_token") || "");
-  const [userEmail, setUserEmail] = useState(localStorage.getItem("user_email") || "");
+  const rawStoredToken = localStorage.getItem("jwt_token") || "";
+  const hasValidStoredToken = isTokenValid(rawStoredToken);
+  if (rawStoredToken && !hasValidStoredToken) {
+    localStorage.removeItem("jwt_token");
+    localStorage.removeItem("user_email");
+  }
+  const alreadyLoggedIn = hasValidStoredToken;
+  const [token, setToken] = useState(hasValidStoredToken ? rawStoredToken : "");
+  const [userEmail, setUserEmail] = useState(hasValidStoredToken ? localStorage.getItem("user_email") || "" : "");
+  const [sessionMessage, setSessionMessage] = useState(
+    rawStoredToken && !hasValidStoredToken ? "Session expired. Please log in again." : ""
+  );
 
   // --- Cinematic Crossfade Transition State ---
   const [showLogin, setShowLogin] = useState(!alreadyLoggedIn);
@@ -96,13 +107,52 @@ function App() {
   };
 
   useEffect(() => {
-    if (token) loadUserWorkspace(true);
+    if (token) {
+      window.location.hash = "#/workspace";
+      loadUserWorkspace(true);
+    } else {
+      window.location.hash = "#/login";
+    }
   }, [token]);
+
+  // Global Session Guard: handle 401 expiry, cross-tab logout, and browser back/forward navigation
+  useEffect(() => {
+    const onSessionExpired = (event) => {
+      const msg = event?.detail || "Session expired. Please log in again.";
+      handleLogout(msg);
+    };
+
+    const onStorageChange = (event) => {
+      if (event.key === "jwt_token" && !event.newValue) {
+        handleLogout("Session expired or logged out. Please log in again.");
+      }
+    };
+
+    const onNavigationCheck = () => {
+      const currentToken = localStorage.getItem("jwt_token");
+      if (!isTokenValid(currentToken) && window.location.hash !== "#/login") {
+        handleLogout("Session expired. Please log in again.");
+      }
+    };
+
+    window.addEventListener("auth:session-expired", onSessionExpired);
+    window.addEventListener("storage", onStorageChange);
+    window.addEventListener("popstate", onNavigationCheck);
+    window.addEventListener("hashchange", onNavigationCheck);
+
+    return () => {
+      window.removeEventListener("auth:session-expired", onSessionExpired);
+      window.removeEventListener("storage", onStorageChange);
+      window.removeEventListener("popstate", onNavigationCheck);
+      window.removeEventListener("hashchange", onNavigationCheck);
+    };
+  }, []);
 
   // --- Cinematic Crossfade Login → Workspace ---
   const handleLoginSuccess = (jwtToken, loggedInEmail, loggedInUserId) => {
     localStorage.setItem("jwt_token", jwtToken);
     localStorage.setItem("user_email", loggedInEmail);
+    setSessionMessage("");
     setUserEmail(loggedInEmail);
     setToken(jwtToken);
 
@@ -126,7 +176,7 @@ function App() {
     }, 900);
   };
 
-  const handleLogout = () => {
+  const handleLogout = (expiredMessage = "") => {
     localStorage.removeItem("jwt_token");
     localStorage.removeItem("user_email");
     setToken("");
@@ -136,6 +186,13 @@ function App() {
     setTransitionPhase("idle");
     setShowLogin(true);
     setShowWorkspace(false);
+    window.location.hash = "#/login";
+    if (typeof expiredMessage === "string" && expiredMessage) {
+      setSessionMessage(expiredMessage);
+      showToast(expiredMessage, "error");
+    } else {
+      setSessionMessage("");
+    }
     if (window.lenis) window.lenis.scrollTo(0, { immediate: true });
     else window.scrollTo(0, 0);
   };
@@ -321,7 +378,7 @@ function App() {
             exit={{ opacity: 0, scale: 1.04, filter: "blur(12px)" }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           >
-            <LoginPage onLoginSuccess={handleLoginSuccess} />
+            <LoginPage onLoginSuccess={handleLoginSuccess} sessionMessage={sessionMessage} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -337,7 +394,8 @@ function App() {
           >
             <Workspace
               userEmail={userEmail}
-              onLogout={handleLogout}
+              onLogout={() => handleLogout("")}
+              onVerifySession={verifyActiveSession}
               market={market}
               setMarket={setMarket}
               period={period}

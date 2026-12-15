@@ -4,6 +4,41 @@
  */
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
+export const notifySessionExpired = (message = "Session expired. Please log in again.") => {
+  localStorage.removeItem("jwt_token");
+  localStorage.removeItem("user_email");
+  window.dispatchEvent(new CustomEvent("auth:session-expired", { detail: message }));
+};
+
+export const isTokenValid = (token) => {
+  if (!token || typeof token !== "string") return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
+    if (!payload.exp) return true;
+    return payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+};
+
+export const verifyActiveSession = () => {
+  const token = localStorage.getItem("jwt_token");
+  if (!isTokenValid(token)) {
+    notifySessionExpired("Session expired. Please log in again.");
+    return false;
+  }
+  return true;
+};
+
+const handleAuthStatus = (res) => {
+  if (res.status === 401) {
+    notifySessionExpired("Session expired. Please log in again.");
+  }
+};
+
 const getAuthHeaders = () => {
   const token = localStorage.getItem("jwt_token");
   return {
@@ -80,6 +115,7 @@ export const fetchWorkspace = async () => {
   const res = await fetch(`${API_BASE_URL}/api/user/workspace`, {
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to load workspace");
   return data;
@@ -91,6 +127,7 @@ export const savePreferences = async (preferred_market, analysis_period) => {
     headers: getAuthHeaders(),
     body: JSON.stringify({ preferred_market, analysis_period }),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to update preferences");
   return data;
@@ -102,6 +139,7 @@ export const addStockToWatchlist = async (ticker_symbol, company_name, exchange)
     headers: getAuthHeaders(),
     body: JSON.stringify({ ticker_symbol, company_name, exchange }),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to add to watchlist");
   return data;
@@ -116,6 +154,7 @@ export const removeStockFromWatchlist = async (idOrTicker) => {
     method: "DELETE",
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to remove from watchlist");
   return data;
@@ -169,6 +208,7 @@ export const searchStockData = async (query, market, period) => {
   const res = await fetch(`${API_BASE_URL}/api/market/search?${params.toString()}`, {
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Stock not found");
   return data;
@@ -238,6 +278,7 @@ export const startResearchTask = async (ticker, market = "NSE", period = "6mo", 
     headers: getAuthHeaders(),
     body: JSON.stringify({ ticker, market, period, query }),
   });
+  handleAuthStatus(res);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.detail || "Failed to start research task");
@@ -251,6 +292,7 @@ export const getResearchTaskStatus = async (taskId) => {
   const res = await fetch(`${API_BASE_URL}/api/research/tasks/${taskId}`, {
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Failed to fetch research task status");
   return data;
@@ -260,6 +302,7 @@ export const fetchResearchReportsHistory = async () => {
   const res = await fetch(`${API_BASE_URL}/api/research/history`, {
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   if (res.status === 404) {
     return [];
   }
@@ -272,6 +315,7 @@ export const fetchResearchReportById = async (reportId) => {
   const res = await fetch(`${API_BASE_URL}/api/research/reports/${reportId}`, {
     headers: getAuthHeaders(),
   });
+  handleAuthStatus(res);
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to load research report");
   return data;
@@ -285,6 +329,7 @@ export const downloadResearchReport = async (reportId, format = "pdf", ticker = 
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     }
   );
+  handleAuthStatus(res);
   if (!res.ok) {
     let detail = "Failed to download report";
     try {
