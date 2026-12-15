@@ -64,16 +64,12 @@ export default function StockSearchBar({
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
-  // Fetch suggestions when debouncedQuery changes
+  // Fetch suggestions when debouncedQuery or market changes (including empty query for full market catalog)
   useEffect(() => {
     let isCancelled = false;
     const fetchSuggestions = async () => {
-      if (!debouncedQuery.trim()) {
-        setSuggestions([]);
-        return;
-      }
       try {
-        const results = await searchStocksAutocomplete(debouncedQuery, market);
+        const results = await searchStocksAutocomplete(debouncedQuery.trim(), market);
         if (!isCancelled) {
           setSuggestions(results || []);
         }

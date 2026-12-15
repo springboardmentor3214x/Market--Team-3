@@ -140,7 +140,7 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
         q_clean = query.strip().lower()
         m_upper = market.upper()
         if not q_clean:
-            # Return popular defaults for the chosen market
+            # Return all initialized companies for the chosen market
             return [
                 {
                     "ticker": s["ticker"],
@@ -150,7 +150,7 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
                 }
                 for s in COMMON_STOCKS
                 if s["exchange"] == m_upper
-            ][:12]
+            ]
 
         matches = []
         for stock in COMMON_STOCKS:
