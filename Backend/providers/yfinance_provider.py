@@ -10,33 +10,96 @@ from .base_provider import BaseFinancialDataProvider
 
 # Comprehensive stock universe lookup for fast, reliable autocomplete & resolution
 COMMON_STOCKS: List[Dict[str, str]] = [
-    # NSE / BSE (India)
-    {"name": "Infosys Limited", "ticker": "INFY.NS", "exchange": "NSE", "currency": "INR", "keywords": "infosys infy"},
-    {"name": "Reliance Industries Ltd", "ticker": "RELIANCE.NS", "exchange": "NSE", "currency": "INR", "keywords": "reliance rspl ril"},
-    {"name": "Tata Consultancy Services", "ticker": "TCS.NS", "exchange": "NSE", "currency": "INR", "keywords": "tcs tata consultancy"},
-    {"name": "HDFC Bank Limited", "ticker": "HDFCBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "hdfc hdfcbank"},
-    {"name": "ICICI Bank Limited", "ticker": "ICICIBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "icici icicibank"},
-    {"name": "Tata Motors Limited", "ticker": "TATAMOTORS.NS", "exchange": "NSE", "currency": "INR", "keywords": "tata motors tatamotors"},
+    # NSE (India - Nifty 50 & Major Large Caps)
+    {"name": "Infosys Limited", "ticker": "INFY.NS", "exchange": "NSE", "currency": "INR", "keywords": "infosys infy it software"},
+    {"name": "Reliance Industries Ltd", "ticker": "RELIANCE.NS", "exchange": "NSE", "currency": "INR", "keywords": "reliance rspl ril energy telecom"},
+    {"name": "Tata Consultancy Services", "ticker": "TCS.NS", "exchange": "NSE", "currency": "INR", "keywords": "tcs tata consultancy it"},
+    {"name": "HDFC Bank Limited", "ticker": "HDFCBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "hdfc hdfcbank bank"},
+    {"name": "ICICI Bank Limited", "ticker": "ICICIBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "icici icicibank bank"},
     {"name": "State Bank of India", "ticker": "SBIN.NS", "exchange": "NSE", "currency": "INR", "keywords": "sbi sbin state bank"},
-    {"name": "Bharti Airtel Limited", "ticker": "BHARTIARTL.NS", "exchange": "NSE", "currency": "INR", "keywords": "airtel bharti"},
-    {"name": "ITC Limited", "ticker": "ITC.NS", "exchange": "NSE", "currency": "INR", "keywords": "itc"},
-    {"name": "Wipro Limited", "ticker": "WIPRO.NS", "exchange": "NSE", "currency": "INR", "keywords": "wipro"},
-    {"name": "Larsen & Toubro Ltd", "ticker": "LT.NS", "exchange": "NSE", "currency": "INR", "keywords": "l&t lt larsen"},
-    {"name": "Infosys (BSE)", "ticker": "INFY.BO", "exchange": "BSE", "currency": "INR", "keywords": "infosys infy bse"},
-    {"name": "Reliance (BSE)", "ticker": "RELIANCE.BO", "exchange": "BSE", "currency": "INR", "keywords": "reliance rspl bse"},
-    {"name": "TCS (BSE)", "ticker": "TCS.BO", "exchange": "BSE", "currency": "INR", "keywords": "tcs bse"},
+    {"name": "Bharti Airtel Limited", "ticker": "BHARTIARTL.NS", "exchange": "NSE", "currency": "INR", "keywords": "airtel bharti telecom"},
+    {"name": "ITC Limited", "ticker": "ITC.NS", "exchange": "NSE", "currency": "INR", "keywords": "itc fmcg"},
+    {"name": "Wipro Limited", "ticker": "WIPRO.NS", "exchange": "NSE", "currency": "INR", "keywords": "wipro it"},
+    {"name": "Larsen & Toubro Ltd", "ticker": "LT.NS", "exchange": "NSE", "currency": "INR", "keywords": "l&t lt larsen infra"},
+    {"name": "Tata Motors Limited", "ticker": "TATAMOTORS.NS", "exchange": "NSE", "currency": "INR", "keywords": "tata motors tatamotors auto"},
+    {"name": "Hindustan Unilever Ltd", "ticker": "HINDUNILVR.NS", "exchange": "NSE", "currency": "INR", "keywords": "hul hindunilvr unilever fmcg"},
+    {"name": "Kotak Mahindra Bank Ltd", "ticker": "KOTAKBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "kotak kotakbank bank"},
+    {"name": "Axis Bank Limited", "ticker": "AXISBANK.NS", "exchange": "NSE", "currency": "INR", "keywords": "axis axisbank bank"},
+    {"name": "Bajaj Finance Limited", "ticker": "BAJFINANCE.NS", "exchange": "NSE", "currency": "INR", "keywords": "bajaj bajfinance nbfc"},
+    {"name": "Maruti Suzuki India Ltd", "ticker": "MARUTI.NS", "exchange": "NSE", "currency": "INR", "keywords": "maruti suzuki auto"},
+    {"name": "Asian Paints Limited", "ticker": "ASIANPAINT.NS", "exchange": "NSE", "currency": "INR", "keywords": "asian paints"},
+    {"name": "Sun Pharmaceutical Inds", "ticker": "SUNPHARMA.NS", "exchange": "NSE", "currency": "INR", "keywords": "sun pharma sunpharma"},
+    {"name": "Titan Company Limited", "ticker": "TITAN.NS", "exchange": "NSE", "currency": "INR", "keywords": "titan tata jewellery"},
+    {"name": "HCL Technologies Ltd", "ticker": "HCLTECH.NS", "exchange": "NSE", "currency": "INR", "keywords": "hcl hcltech it"},
+    {"name": "Tech Mahindra Limited", "ticker": "TECHM.NS", "exchange": "NSE", "currency": "INR", "keywords": "tech mahindra techm it"},
+    {"name": "UltraTech Cement Ltd", "ticker": "ULTRACEMCO.NS", "exchange": "NSE", "currency": "INR", "keywords": "ultratech cement"},
+    {"name": "NTPC Limited", "ticker": "NTPC.NS", "exchange": "NSE", "currency": "INR", "keywords": "ntpc power energy"},
+    {"name": "Power Grid Corp of India", "ticker": "POWERGRID.NS", "exchange": "NSE", "currency": "INR", "keywords": "powergrid power"},
+    {"name": "Oil & Natural Gas Corp", "ticker": "ONGC.NS", "exchange": "NSE", "currency": "INR", "keywords": "ongc oil gas"},
+    {"name": "Coal India Limited", "ticker": "COALINDIA.NS", "exchange": "NSE", "currency": "INR", "keywords": "coal india coalindia"},
+    {"name": "Adani Enterprises Ltd", "ticker": "ADANIENT.NS", "exchange": "NSE", "currency": "INR", "keywords": "adani adanient"},
+    {"name": "Adani Ports & SEZ Ltd", "ticker": "ADANIPORTS.NS", "exchange": "NSE", "currency": "INR", "keywords": "adani ports adaniports"},
+    {"name": "Tata Steel Limited", "ticker": "TATASTEEL.NS", "exchange": "NSE", "currency": "INR", "keywords": "tata steel tatasteel"},
+    {"name": "JSW Steel Limited", "ticker": "JSWSTEEL.NS", "exchange": "NSE", "currency": "INR", "keywords": "jsw steel jswsteel"},
+    {"name": "Mahindra & Mahindra Ltd", "ticker": "M&M.NS", "exchange": "NSE", "currency": "INR", "keywords": "mahindra m&m auto"},
+    {"name": "Bajaj Auto Limited", "ticker": "BAJAJ-AUTO.NS", "exchange": "NSE", "currency": "INR", "keywords": "bajaj auto"},
+    {"name": "Dr. Reddy's Laboratories", "ticker": "DRREDDY.NS", "exchange": "NSE", "currency": "INR", "keywords": "dr reddy drreddy pharma"},
+    {"name": "Cipla Limited", "ticker": "CIPLA.NS", "exchange": "NSE", "currency": "INR", "keywords": "cipla pharma"},
+    {"name": "Nestle India Limited", "ticker": "NESTLEIND.NS", "exchange": "NSE", "currency": "INR", "keywords": "nestle fmcg"},
 
-    # US (NASDAQ / NYSE)
-    {"name": "Apple Inc.", "ticker": "AAPL", "exchange": "NASDAQ", "currency": "USD", "keywords": "apple aapl"},
-    {"name": "Microsoft Corporation", "ticker": "MSFT", "exchange": "NASDAQ", "currency": "USD", "keywords": "microsoft msft"},
-    {"name": "NVIDIA Corporation", "ticker": "NVDA", "exchange": "NASDAQ", "currency": "USD", "keywords": "nvidia nvda"},
+    # BSE (India)
+    {"name": "Infosys (BSE)", "ticker": "INFY.BO", "exchange": "BSE", "currency": "INR", "keywords": "infosys infy bse"},
+    {"name": "Reliance Industries (BSE)", "ticker": "RELIANCE.BO", "exchange": "BSE", "currency": "INR", "keywords": "reliance rspl bse"},
+    {"name": "TCS (BSE)", "ticker": "TCS.BO", "exchange": "BSE", "currency": "INR", "keywords": "tcs bse"},
+    {"name": "HDFC Bank (BSE)", "ticker": "HDFCBANK.BO", "exchange": "BSE", "currency": "INR", "keywords": "hdfc hdfcbank bse"},
+    {"name": "ICICI Bank (BSE)", "ticker": "ICICIBANK.BO", "exchange": "BSE", "currency": "INR", "keywords": "icici icicibank bse"},
+    {"name": "State Bank of India (BSE)", "ticker": "SBIN.BO", "exchange": "BSE", "currency": "INR", "keywords": "sbi sbin bse"},
+    {"name": "ITC Limited (BSE)", "ticker": "ITC.BO", "exchange": "BSE", "currency": "INR", "keywords": "itc bse"},
+    {"name": "Wipro Limited (BSE)", "ticker": "WIPRO.BO", "exchange": "BSE", "currency": "INR", "keywords": "wipro bse"},
+    {"name": "Bharti Airtel (BSE)", "ticker": "BHARTIARTL.BO", "exchange": "BSE", "currency": "INR", "keywords": "airtel bharti bse"},
+    {"name": "Larsen & Toubro (BSE)", "ticker": "LT.BO", "exchange": "BSE", "currency": "INR", "keywords": "l&t lt bse"},
+    {"name": "Tata Motors (BSE)", "ticker": "TATAMOTORS.BO", "exchange": "BSE", "currency": "INR", "keywords": "tata motors bse"},
+    {"name": "Hindustan Unilever (BSE)", "ticker": "HINDUNILVR.BO", "exchange": "BSE", "currency": "INR", "keywords": "hul hindunilvr bse"},
+
+    # US (NASDAQ)
+    {"name": "Apple Inc.", "ticker": "AAPL", "exchange": "NASDAQ", "currency": "USD", "keywords": "apple aapl tech"},
+    {"name": "Microsoft Corporation", "ticker": "MSFT", "exchange": "NASDAQ", "currency": "USD", "keywords": "microsoft msft tech"},
+    {"name": "NVIDIA Corporation", "ticker": "NVDA", "exchange": "NASDAQ", "currency": "USD", "keywords": "nvidia nvda ai semiconductor"},
     {"name": "Alphabet Inc. (Google)", "ticker": "GOOGL", "exchange": "NASDAQ", "currency": "USD", "keywords": "google alphabet googl"},
-    {"name": "Amazon.com, Inc.", "ticker": "AMZN", "exchange": "NASDAQ", "currency": "USD", "keywords": "amazon amzn"},
-    {"name": "Tesla, Inc.", "ticker": "TSLA", "exchange": "NASDAQ", "currency": "USD", "keywords": "tesla tsla"},
-    {"name": "Meta Platforms, Inc.", "ticker": "META", "exchange": "NASDAQ", "currency": "USD", "keywords": "meta facebook"},
-    {"name": "JPMorgan Chase & Co.", "ticker": "JPM", "exchange": "NYSE", "currency": "USD", "keywords": "jpmorgan chase jpm"},
-    {"name": "Berkshire Hathaway Inc.", "ticker": "BRK-B", "exchange": "NYSE", "currency": "USD", "keywords": "berkshire brk"},
+    {"name": "Amazon.com, Inc.", "ticker": "AMZN", "exchange": "NASDAQ", "currency": "USD", "keywords": "amazon amzn cloud retail"},
+    {"name": "Tesla, Inc.", "ticker": "TSLA", "exchange": "NASDAQ", "currency": "USD", "keywords": "tesla tsla ev auto"},
+    {"name": "Meta Platforms, Inc.", "ticker": "META", "exchange": "NASDAQ", "currency": "USD", "keywords": "meta facebook social"},
+    {"name": "Netflix, Inc.", "ticker": "NFLX", "exchange": "NASDAQ", "currency": "USD", "keywords": "netflix nflx streaming"},
+    {"name": "Advanced Micro Devices", "ticker": "AMD", "exchange": "NASDAQ", "currency": "USD", "keywords": "amd semiconductor"},
+    {"name": "Broadcom Inc.", "ticker": "AVGO", "exchange": "NASDAQ", "currency": "USD", "keywords": "broadcom avgo semiconductor"},
+    {"name": "Intel Corporation", "ticker": "INTC", "exchange": "NASDAQ", "currency": "USD", "keywords": "intel intc semiconductor"},
+    {"name": "Adobe Inc.", "ticker": "ADBE", "exchange": "NASDAQ", "currency": "USD", "keywords": "adobe adbe software"},
+    {"name": "Costco Wholesale Corp", "ticker": "COST", "exchange": "NASDAQ", "currency": "USD", "keywords": "costco cost retail"},
+    {"name": "PepsiCo, Inc.", "ticker": "PEP", "exchange": "NASDAQ", "currency": "USD", "keywords": "pepsi pepsico pep"},
+    {"name": "Qualcomm Incorporated", "ticker": "QCOM", "exchange": "NASDAQ", "currency": "USD", "keywords": "qualcomm qcom semiconductor"},
+
+    # US (NYSE)
+    {"name": "JPMorgan Chase & Co.", "ticker": "JPM", "exchange": "NYSE", "currency": "USD", "keywords": "jpmorgan chase jpm bank"},
+    {"name": "Berkshire Hathaway Inc.", "ticker": "BRK-B", "exchange": "NYSE", "currency": "USD", "keywords": "berkshire brk buffett"},
+    {"name": "Visa Inc.", "ticker": "V", "exchange": "NYSE", "currency": "USD", "keywords": "visa payments"},
+    {"name": "Mastercard Incorporated", "ticker": "MA", "exchange": "NYSE", "currency": "USD", "keywords": "mastercard ma payments"},
+    {"name": "Walmart Inc.", "ticker": "WMT", "exchange": "NYSE", "currency": "USD", "keywords": "walmart wmt retail"},
+    {"name": "Johnson & Johnson", "ticker": "JNJ", "exchange": "NYSE", "currency": "USD", "keywords": "johnson jnj pharma"},
+    {"name": "UnitedHealth Group Inc.", "ticker": "UNH", "exchange": "NYSE", "currency": "USD", "keywords": "unitedhealth unh healthcare"},
+    {"name": "The Walt Disney Company", "ticker": "DIS", "exchange": "NYSE", "currency": "USD", "keywords": "disney dis media"},
+    {"name": "The Coca-Cola Company", "ticker": "KO", "exchange": "NYSE", "currency": "USD", "keywords": "coca cola ko"},
+    {"name": "Procter & Gamble Co.", "ticker": "PG", "exchange": "NYSE", "currency": "USD", "keywords": "procter gamble pg"},
+    {"name": "Exxon Mobil Corporation", "ticker": "XOM", "exchange": "NYSE", "currency": "USD", "keywords": "exxon xom energy"},
+    {"name": "Salesforce, Inc.", "ticker": "CRM", "exchange": "NYSE", "currency": "USD", "keywords": "salesforce crm cloud"},
+    {"name": "Oracle Corporation", "ticker": "ORCL", "exchange": "NYSE", "currency": "USD", "keywords": "oracle orcl database"},
+    {"name": "Bank of America Corp", "ticker": "BAC", "exchange": "NYSE", "currency": "USD", "keywords": "bank of america bac"},
 ]
+
+# Fallback aliases for tickers that underwent corporate demergers/renames on Yahoo Finance
+TICKER_FALLBACKS: Dict[str, List[str]] = {
+    "TATAMOTORS.NS": ["TATAMOTORS.NS", "TMPV.NS", "TATAMOTORS.BO"],
+    "ZOMATO.NS": ["ZOMATO.NS", "ETERNAL.NS"],
+}
 
 class YahooFinanceProvider(BaseFinancialDataProvider):
     """Concrete provider communicating with Yahoo Finance via yfinance."""
@@ -75,10 +138,19 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
     def search_symbols(self, query: str, market: str = "NSE") -> List[Dict[str, Any]]:
         """Provides instant autocomplete suggestions for company names or tickers."""
         q_clean = query.strip().lower()
+        m_upper = market.upper()
         if not q_clean:
             # Return popular defaults for the chosen market
-            m_upper = market.upper()
-            return [s for s in COMMON_STOCKS if s["exchange"] == m_upper][:6]
+            return [
+                {
+                    "ticker": s["ticker"],
+                    "name": s["name"],
+                    "exchange": s["exchange"],
+                    "currency": s["currency"],
+                }
+                for s in COMMON_STOCKS
+                if s["exchange"] == m_upper
+            ][:12]
 
         matches = []
         for stock in COMMON_STOCKS:
@@ -94,17 +166,20 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
                     "currency": stock["currency"],
                 })
 
+        # Prioritize matches in the currently selected market
+        matches.sort(key=lambda item: 0 if item["exchange"] == m_upper else 1)
+
         # If no local registry matches, create a structured candidate
         if not matches:
             resolved = self.resolve_symbol(query, market)
             matches.append({
                 "ticker": resolved,
                 "name": query.strip().upper(),
-                "exchange": market.upper(),
-                "currency": "INR" if market.upper() in ["NSE", "BSE"] else "USD",
+                "exchange": m_upper,
+                "currency": "INR" if m_upper in ["NSE", "BSE"] else "USD",
             })
 
-        return matches[:8]
+        return matches[:12]
 
     def get_profile(self, ticker: str) -> Dict[str, Any]:
         """Retrieves verified company profile, capitalization, sector, and industry."""
@@ -158,13 +233,29 @@ class YahooFinanceProvider(BaseFinancialDataProvider):
         }
 
     def get_historical_ohlcv(self, ticker: str, period: str = "6mo") -> pd.DataFrame:
-        """Retrieves raw OHLCV historical dataframe for the specified period."""
+        """Retrieves raw OHLCV historical dataframe for the specified period with resilient fallbacks."""
         valid_periods = ["1mo", "3mo", "6mo", "1y", "5y", "max"]
         p = period if period in valid_periods else "6mo"
 
-        stock = yf.Ticker(ticker)
-        df = stock.history(period=p)
-        return df
+        candidates = TICKER_FALLBACKS.get(ticker.upper(), [ticker])
+        for cand in candidates:
+            try:
+                df = yf.Ticker(cand).history(period=p)
+                if df is not None and not df.empty:
+                    return df
+            except Exception:
+                pass
+
+            try:
+                dl = yf.download(cand, period=p, progress=False, auto_adjust=False)
+                if dl is not None and not dl.empty:
+                    if isinstance(dl.columns, pd.MultiIndex):
+                        dl.columns = dl.columns.get_level_values(0)
+                    return dl
+            except Exception:
+                pass
+
+        return pd.DataFrame()
 
     def get_financial_statements(self, ticker: str, frequency: str = "annual") -> Dict[str, Any]:
         """

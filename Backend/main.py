@@ -15,6 +15,7 @@ import re
 import time
 import models, database, schemas, auth, market_service, report_generator
 from agents import agent_orchestrator
+from providers.yfinance_provider import COMMON_STOCKS
 
 # Create all PostgreSQL tables automatically on startup
 models.Base.metadata.create_all(bind=database.engine)
@@ -57,6 +58,23 @@ def seed_default_users():
             db.commit()
             db.refresh(d)
             db.add(models.UserPreference(user_id=d.user_id, preferred_market="NSE", analysis_period="6mo"))
+            db.commit()
+
+        # Pre-seed company catalog in stocks table if missing
+        existing_tickers = {row[0] for row in db.query(models.Stock.ticker).all()}
+        new_stocks = []
+        for item in COMMON_STOCKS:
+            if item["ticker"] not in existing_tickers:
+                new_stocks.append(
+                    models.Stock(
+                        ticker=item["ticker"],
+                        company_name=item["name"],
+                        exchange=item["exchange"],
+                        currency=item["currency"],
+                    )
+                )
+        if new_stocks:
+            db.add_all(new_stocks)
             db.commit()
     except Exception as e:
         print("[Startup Seed] Warning:", e)

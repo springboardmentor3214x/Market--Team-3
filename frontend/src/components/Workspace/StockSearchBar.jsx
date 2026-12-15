@@ -8,12 +8,16 @@ const MARKET_STOCKS = {
     { ticker: "RELIANCE.NS", label: "Reliance", exchange: "NSE" },
     { ticker: "TCS.NS", label: "TCS", exchange: "NSE" },
     { ticker: "HDFCBANK.NS", label: "HDFC Bank", exchange: "NSE" },
-    { ticker: "TATAMOTORS.NS", label: "Tata Motors", exchange: "NSE" },
+    { ticker: "ICICIBANK.NS", label: "ICICI Bank", exchange: "NSE" },
+    { ticker: "SBIN.NS", label: "SBI", exchange: "NSE" },
+    { ticker: "ITC.NS", label: "ITC", exchange: "NSE" },
+    { ticker: "WIPRO.NS", label: "Wipro", exchange: "NSE" },
   ],
   BSE: [
     { ticker: "INFY.BO", label: "Infosys", exchange: "BSE" },
     { ticker: "RELIANCE.BO", label: "Reliance", exchange: "BSE" },
     { ticker: "TCS.BO", label: "TCS", exchange: "BSE" },
+    { ticker: "HDFCBANK.BO", label: "HDFC Bank", exchange: "BSE" },
     { ticker: "ITC.BO", label: "ITC", exchange: "BSE" },
     { ticker: "SBIN.BO", label: "SBI", exchange: "BSE" },
   ],
@@ -23,6 +27,9 @@ const MARKET_STOCKS = {
     { ticker: "TSLA", label: "Tesla", exchange: "NASDAQ" },
     { ticker: "MSFT", label: "Microsoft", exchange: "NASDAQ" },
     { ticker: "GOOGL", label: "Google", exchange: "NASDAQ" },
+    { ticker: "AMZN", label: "Amazon", exchange: "NASDAQ" },
+    { ticker: "META", label: "Meta", exchange: "NASDAQ" },
+    { ticker: "NFLX", label: "Netflix", exchange: "NASDAQ" },
   ],
   NYSE: [
     { ticker: "BRK-B", label: "Berkshire", exchange: "NYSE" },
@@ -30,6 +37,8 @@ const MARKET_STOCKS = {
     { ticker: "V", label: "Visa", exchange: "NYSE" },
     { ticker: "WMT", label: "Walmart", exchange: "NYSE" },
     { ticker: "DIS", label: "Disney", exchange: "NYSE" },
+    { ticker: "ORCL", label: "Oracle", exchange: "NYSE" },
+    { ticker: "CRM", label: "Salesforce", exchange: "NYSE" },
   ],
 };
 

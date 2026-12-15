@@ -224,14 +224,26 @@ export const fetchRiskAnalysis = async (ticker, market = "NSE", period = "6mo") 
 // MODULE 8 & 9: RESEARCH TASKS & REPORTS APIS
 // ==========================================
 
+export const fetchSupervisorAnalysis = async (ticker, market = "NSE", period = "6mo") => {
+  const params = new URLSearchParams({ ticker, market, period });
+  const res = await fetch(`${API_BASE_URL}/api/agents/supervisor?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Supervisor analysis failed");
+  return data;
+};
+
 export const startResearchTask = async (ticker, market = "NSE", period = "6mo", query = null) => {
   const res = await fetch(`${API_BASE_URL}/api/research/tasks`, {
     method: "POST",
     headers: getAuthHeaders(),
     body: JSON.stringify({ ticker, market, period, query }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.detail || "Failed to start research task");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.detail || "Failed to start research task");
+    err.status = res.status;
+    throw err;
+  }
   return data;
 };
 
@@ -239,7 +251,7 @@ export const getResearchTaskStatus = async (taskId) => {
   const res = await fetch(`${API_BASE_URL}/api/research/tasks/${taskId}`, {
     headers: getAuthHeaders(),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Failed to fetch research task status");
   return data;
 };
@@ -248,7 +260,10 @@ export const fetchResearchReportsHistory = async () => {
   const res = await fetch(`${API_BASE_URL}/api/research/history`, {
     headers: getAuthHeaders(),
   });
-  const data = await res.json();
+  if (res.status === 404) {
+    return [];
+  }
+  const data = await res.json().catch(() => []);
   if (!res.ok) throw new Error(data.detail || "Failed to load research report history");
   return data;
 };

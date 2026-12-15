@@ -17,6 +17,8 @@ import {
   fetchResearchReportsHistory,
   fetchResearchReportById,
   downloadResearchReport,
+  fetchSupervisorAnalysis,
+  fetchMultiAgentAnalysis,
 } from "../../api";
 
 const STATUS_STYLE = {
@@ -29,6 +31,128 @@ const STATUS_STYLE = {
 function fmtNum(val, suffix = "") {
   if (val === null || val === undefined || Number.isNaN(val)) return "N/A";
   return `${Number(val).toFixed(2)}${suffix}`;
+}
+
+function buildClientReport(pkg, stockResult, ticker, exchange, period) {
+  const nowIso = new Date().toISOString();
+  const profile = stockResult?.company_profile || {};
+  const fund = pkg.fundamental;
+  const tech = pkg.technical;
+  const news = pkg.news;
+  const risk = pkg.risk;
+  const conflicts = pkg.conflicts || [];
+
+  return {
+    title: `Stock Research Report: ${profile.company_name || pkg.company_name || ticker} (${ticker})`,
+    company_overview: {
+      company_name: profile.company_name || pkg.company_name || ticker,
+      ticker,
+      exchange: profile.exchange || exchange,
+      currency: profile.currency || pkg.currency || (exchange === "NSE" || exchange === "BSE" ? "INR" : "USD"),
+      sector: profile.sector || risk?.sector || "Not Available",
+      industry: profile.industry || "Not Available",
+      description: profile.description || "Company business profile description.",
+      report_generation_date: nowIso,
+      analysis_period: period || "6mo",
+      workflow_status: pkg.workflow_status || "completed",
+      supervisor_summary: pkg.supervisor_summary || "Multi-agent research analysis completed.",
+    },
+    fundamental_analysis: fund
+      ? {
+          available: true,
+          rating: fund.rating,
+          overall_fundamental_score: fund.overall_fundamental_score,
+          ratios: fund.ratios,
+          summary_explanation: fund.summary_explanation,
+        }
+      : { available: false, summary_explanation: "Fundamental analysis unavailable." },
+    technical_analysis: tech
+      ? {
+          available: true,
+          overall_technical_score: tech.overall_technical_score,
+          indicators_summary: tech.indicators_summary,
+          signal_summary: tech.signal_summary,
+          disclaimer: tech.disclaimer,
+        }
+      : { available: false, signal_summary: "Technical analysis unavailable." },
+    news_sentiment: news
+      ? {
+          available: true,
+          overall_sentiment_label: news.overall_sentiment_label,
+          total_articles_analyzed: news.total_articles_analyzed,
+          articles: news.articles || [],
+          summary_explanation: news.summary_explanation,
+        }
+      : { available: false, articles: [], summary_explanation: "News analysis unavailable." },
+    risk_assessment: risk
+      ? {
+          available: true,
+          overall_risk_level: risk.overall_risk_level,
+          risk_score: risk.risk_score,
+          historical_volatility_pct: risk.historical_volatility_pct,
+          maximum_drawdown_pct: risk.maximum_drawdown_pct,
+          summary_explanation: risk.summary_explanation,
+          disclaimer: risk.disclaimer,
+        }
+      : { available: false, summary_explanation: "Risk assessment unavailable." },
+    conflicting_findings: {
+      has_conflicts: conflicts.length > 0,
+      conflicts,
+      summary:
+        conflicts.length > 0
+          ? `${conflicts.length} cross-agent divergence(s) identified.`
+          : "No major conflicting findings were detected across the executed agents.",
+    },
+    sources_and_limitations: {
+      data_retrieval_timestamp: nowIso,
+      sources: [
+        {
+          section: "Market Data",
+          source_name: "Yahoo Finance (yfinance)",
+          source_url: `https://finance.yahoo.com/quote/${ticker}`,
+        },
+        ...(news?.articles || []).slice(0, 6).map((a) => ({
+          section: "News & Sentiment",
+          source_name: `${a.publisher} — ${a.title}`,
+          source_url: a.source_url,
+        })),
+      ],
+      disclaimer:
+        "This report is for informational and educational stock research purposes only and does not constitute investment advice.",
+    },
+  };
+}
+
+function renderClientMarkdown(report) {
+  const ov = report.company_overview;
+  return [
+    `# ${report.title}`,
+    `- Generated: ${ov.report_generation_date}`,
+    `- Period: ${ov.analysis_period} | Exchange: ${ov.exchange}`,
+    "",
+    "## A. Company Overview",
+    ov.description,
+    "",
+    `> **Supervisor Summary:** ${ov.supervisor_summary}`,
+    "",
+    "## B. Fundamental Analysis",
+    report.fundamental_analysis?.summary_explanation || "N/A",
+    "",
+    "## C. Technical Analysis",
+    report.technical_analysis?.signal_summary || "N/A",
+    "",
+    "## D. News and Sentiment Summary",
+    report.news_sentiment?.summary_explanation || "N/A",
+    "",
+    "## E. Risk Assessment",
+    report.risk_assessment?.summary_explanation || "N/A",
+    "",
+    "## F. Conflicting Findings",
+    report.conflicting_findings?.summary || "N/A",
+    "",
+    "## G. Sources & Disclaimer",
+    report.sources_and_limitations?.disclaimer || "",
+  ].join("\n");
 }
 
 export default function ResearchReportPage({ stockResult, market, period }) {
@@ -111,16 +235,58 @@ export default function ResearchReportPage({ stockResult, market, period }) {
         }
       }, 2000);
     } catch (err) {
-      setErrorMsg(err.message);
+      if (err.status === 404) {
+        // Fallback when backend hasn't deployed /api/research/tasks yet
+        try {
+          setTaskState({ task_id: "live", ticker: activeTicker, status: "In Progress" });
+          let pkg;
+          try {
+            pkg = await fetchSupervisorAnalysis(activeTicker, activeExchange, period || "6mo");
+          } catch {
+            pkg = await fetchMultiAgentAnalysis(activeTicker, activeExchange, period || "6mo");
+          }
+          const reportObj = buildClientReport(pkg, stockResult, activeTicker, activeExchange, period || "6mo");
+          setActiveReport({
+            report_id: null,
+            ticker: activeTicker,
+            company_name: reportObj.company_overview.company_name,
+            report: reportObj,
+            isClientGenerated: true,
+          });
+          setTaskState({ task_id: "live", ticker: activeTicker, status: "Completed" });
+        } catch (fallbackErr) {
+          setTaskState({ task_id: "live", ticker: activeTicker, status: "Failed" });
+          setErrorMsg(fallbackErr.message);
+        }
+      } else {
+        setErrorMsg(err.message);
+      }
     } finally {
       setStartingTask(false);
     }
   };
 
   const handleDownload = async (reportId, format, ticker) => {
-    setDownloading(`${reportId}-${format}`);
+    setDownloading(`${reportId || "local"}-${format}`);
     setErrorMsg(null);
     try {
+      if (!reportId && activeReport?.report) {
+        if (format === "markdown" || format === "md") {
+          const md = renderClientMarkdown(activeReport.report);
+          const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${ticker || "stock"}_research_report.md`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+        } else {
+          window.print();
+        }
+        return;
+      }
       await downloadResearchReport(reportId, format, ticker || "stock");
     } catch (err) {
       setErrorMsg(err.message);
