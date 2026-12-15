@@ -34,6 +34,8 @@ class User(Base):
     preferences = relationship("UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan")
     watchlist = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
     history = relationship("ResearchHistory", back_populates="user", cascade="all, delete-orphan")
+    research_tasks = relationship("ResearchTask", back_populates="user", cascade="all, delete-orphan")
+    research_reports = relationship("ResearchReport", back_populates="user", cascade="all, delete-orphan")
 
 
 class UserPreference(Base):
@@ -133,3 +135,80 @@ class DataRetrievalLog(Base):
     retrieved_at = Column(DateTime(timezone=True), server_default=func.now())
 
     stock = relationship("Stock", back_populates="retrieval_logs")
+
+
+# ==========================================
+# MODULE 8 & 9: RESEARCH TASKS, REPORTS & SOURCES
+# ==========================================
+
+class ResearchTask(Base):
+    """Tracks multi-agent research workflow execution status (Pending, In Progress, Completed, Failed)."""
+    __tablename__ = "research_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    ticker = Column(String, nullable=False, index=True)
+    company_name = Column(String, nullable=True)
+    exchange = Column(String, nullable=False, default="NSE")
+    period = Column(String, nullable=False, default="6mo")
+    query = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="Pending", index=True)  # Pending, In Progress, Completed, Failed
+    error_message = Column(Text, nullable=True)
+    duration_seconds = Column(Float, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User", back_populates="research_tasks")
+    agent_results = relationship("AgentResult", back_populates="task", cascade="all, delete-orphan")
+    source_documents = relationship("SourceDocument", back_populates="task", cascade="all, delete-orphan")
+    report = relationship("ResearchReport", back_populates="task", uselist=False, cascade="all, delete-orphan")
+
+
+class AgentResult(Base):
+    """Stores individual agent outputs linked to a ResearchTask."""
+    __tablename__ = "agent_results"
+
+    id = Column(Integer, primary_key=True, index=True)
+    task_id = Column(Integer, ForeignKey("research_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_name = Column(String, nullable=False)  # fundamental, technical, news, risk
+    status = Column(String, nullable=False, default="success")
+    score = Column(Float, nullable=True)
+    summary = Column(Text, nullable=True)
+    payload_json = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    task = relationship("ResearchTask", back_populates="agent_results")
+
+
+class SourceDocument(Base):
+    """Stores source names, URLs, publication dates, and retrieval timestamps for citations."""
+    __tablename__ = "source_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    task_id = Column(Integer, ForeignKey("research_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    section = Column(String, nullable=False)
+    source_name = Column(String, nullable=False)
+    source_url = Column(String, nullable=True)
+    published_at = Column(String, nullable=True)
+    retrieved_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    task = relationship("ResearchTask", back_populates="source_documents")
+
+
+class ResearchReport(Base):
+    """Stores generated consolidated research reports (structured JSON + Markdown) per user."""
+    __tablename__ = "research_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    task_id = Column(Integer, ForeignKey("research_tasks.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    ticker = Column(String, nullable=False, index=True)
+    company_name = Column(String, nullable=False)
+    exchange = Column(String, nullable=False, default="NSE")
+    period = Column(String, nullable=False, default="6mo")
+    report_json = Column(Text, nullable=False)
+    markdown_content = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    task = relationship("ResearchTask", back_populates="report")
+    user = relationship("User", back_populates="research_reports")

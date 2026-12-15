@@ -90,3 +90,15 @@ class CompleteStockDataResponse(BaseModel):
     ohlcv_data: List[Dict[str, Any]]
     validation_summary: ValidationSummary
     financial_statements: Dict[str, Any]
+
+
+# ==========================================
+# MODULE 8 & 9 SCHEMAS: RESEARCH TASKS & REPORTS
+# ==========================================
+
+class ResearchTaskCreateSchema(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    period: str = "6mo"
+    query: Optional[str] = None
+

@@ -10,6 +10,7 @@ import FundamentalAgentPage from "./agents/FundamentalAgentPage";
 import TechnicalAgentPage from "./agents/TechnicalAgentPage";
 import NewsSentimentAgentPage from "./agents/NewsSentimentAgentPage";
 import RiskAgentPage from "./agents/RiskAgentPage";
+import ResearchReportPage from "./ResearchReportPage";
 import {
   Cpu,
   Bookmark,
@@ -24,10 +25,11 @@ import {
   LayoutGrid,
   ChevronDown,
   ChevronUp,
+  FileText,
 } from "lucide-react";
 import "./Workspace.css";
 
-const PAGE_ORDER = ["overview", "fundamental", "technical", "sentiment", "risk"];
+const PAGE_ORDER = ["overview", "fundamental", "technical", "sentiment", "risk", "report"];
 
 const pageTransitionVariants = {
   enter: (direction) => ({
@@ -446,6 +448,28 @@ export default function Workspace({
                     </button>
                   );
                 })}
+
+                <button
+                  type="button"
+                  onClick={() => navigateToPage("report")}
+                  className={`ws-page-nav-tab ${activePage === "report" ? "active" : ""}`}
+                  style={{ color: activePage === "report" ? "#a78bfa" : undefined }}
+                >
+                  {activePage === "report" && (
+                    <motion.span
+                      layoutId="wsActiveDockPill"
+                      className="ws-page-nav-active-bg"
+                      style={{
+                        background: "rgba(167, 139, 250, 0.16)",
+                        borderColor: "rgba(167, 139, 250, 0.55)",
+                        boxShadow: "0 0 18px rgba(167, 139, 250, 0.25)",
+                      }}
+                      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                    />
+                  )}
+                  <FileText size={13} color={activePage === "report" ? "#a78bfa" : "#94a3b8"} />
+                  <span>Report & History</span>
+                </button>
               </div>
 
               {stockResult?.source_metadata?.ticker && (
@@ -895,6 +919,24 @@ export default function Workspace({
                           period
                         )
                       }
+                    />
+                  </motion.div>
+                )}
+
+                {activePage === "report" && (
+                  <motion.div
+                    key="page-report"
+                    custom={navDirection}
+                    variants={pageTransitionVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    className="ws-3d-page-layer"
+                  >
+                    <ResearchReportPage
+                      stockResult={stockResult}
+                      market={market}
+                      period={period}
                     />
                   </motion.div>
                 )}

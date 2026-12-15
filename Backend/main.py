@@ -4,13 +4,16 @@ Integrates:
 - Module 1: User Registration, JWT Login, Preferences, Watchlist, Research History
 - Module 2: Stock Search, OHLCV Data Collection, Financials & Validation
 """
-from fastapi import FastAPI, Depends, HTTPException, Query, status
+from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional, List, Dict, Any
+from datetime import datetime, timezone
+import json
 import re
-import models, database, schemas, auth, market_service
+import time
+import models, database, schemas, auth, market_service, report_generator
 from agents import agent_orchestrator
 
 # Create all PostgreSQL tables automatically on startup
@@ -102,6 +105,17 @@ def home():
     return {
         "status": "online",
         "message": "Multi-Agent Stock Research API is running! Visit /docs for API UI."
+    }
+
+
+@app.get("/api/health", tags=["System"])
+def health_check():
+    """Verifies API and database connectivity plus persistence mode."""
+    db_status = database.get_database_status()
+    return {
+        "status": "ok" if db_status.get("connected") else "degraded",
+        "database": db_status,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 # ==========================================
@@ -514,3 +528,256 @@ def get_supervisor_multi_agent_research(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Supervisor orchestration failed: {str(e)}")
+
+
+# =============================================================================
+# MODULE 8 & 9: RESEARCH REPORT GENERATION, TASK STATUS & HISTORY APIS
+# =============================================================================
+
+def _execute_research_task_bg(task_id: int) -> None:
+    """Background worker that runs Supervisor + Report Generator and persists results."""
+    db = database.SessionLocal()
+    start_ts = time.perf_counter()
+    try:
+        task = db.query(models.ResearchTask).filter(models.ResearchTask.id == task_id).first()
+        if not task:
+            return
+
+        task.status = "In Progress"
+        db.commit()
+
+        package = agent_orchestrator.run_supervisor(
+            ticker=task.ticker,
+            exchange=task.exchange,
+            period=task.period,
+            query=task.query,
+            max_retries=2,
+        )
+
+        if package.workflow_status == "failed" and not package.ready_for_report:
+            raise ValueError(package.supervisor_summary or "Supervisor workflow failed.")
+
+        profile_dict: Optional[Dict[str, Any]] = None
+        try:
+            profile_dict = market_service.get_company_profile(
+                query=package.ticker,
+                market=package.exchange,
+            )
+        except Exception:
+            profile_dict = None
+
+        report_dict = report_generator.build_consolidated_report(package, profile_dict)
+        markdown_text = report_generator.render_markdown(report_dict)
+
+        # Persist individual agent results
+        agent_payloads = {
+            "fundamental": (package.fundamental, getattr(package.fundamental, "overall_fundamental_score", None), getattr(package.fundamental, "summary_explanation", None)),
+            "technical": (package.technical, getattr(package.technical, "overall_technical_score", None), getattr(package.technical, "signal_summary", None)),
+            "news": (package.news, getattr(package.news, "average_sentiment_score", None), getattr(package.news, "summary_explanation", None)),
+            "risk": (package.risk, getattr(package.risk, "risk_score", None), getattr(package.risk, "summary_explanation", None)),
+        }
+        for agent_name, (agent_obj, score, summary) in agent_payloads.items():
+            exec_rec = package.agent_execution.get(agent_name)
+            db.add(models.AgentResult(
+                task_id=task.id,
+                agent_name=agent_name,
+                status=exec_rec.status if exec_rec else ("completed" if agent_obj else "skipped"),
+                score=float(score) if score is not None else None,
+                summary=summary,
+                payload_json=agent_obj.model_dump_json() if agent_obj else None,
+            ))
+
+        # Persist source documents
+        for src in report_dict.get("sources_and_limitations", {}).get("sources", []):
+            db.add(models.SourceDocument(
+                task_id=task.id,
+                section=src.get("section", "General"),
+                source_name=src.get("source_name", "Unknown"),
+                source_url=src.get("source_url"),
+                published_at=src.get("published_at"),
+            ))
+
+        # Persist consolidated report
+        report_row = models.ResearchReport(
+            task_id=task.id,
+            user_id=task.user_id,
+            ticker=package.ticker,
+            company_name=package.company_name,
+            exchange=package.exchange,
+            period=package.period,
+            report_json=json.dumps(report_dict, default=str),
+            markdown_content=markdown_text,
+        )
+        db.add(report_row)
+
+        # Update task completion metadata
+        task.ticker = package.ticker
+        task.company_name = package.company_name
+        task.status = "Completed"
+        task.duration_seconds = round(time.perf_counter() - start_ts, 2)
+        task.completed_at = datetime.now(timezone.utc)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        task = db.query(models.ResearchTask).filter(models.ResearchTask.id == task_id).first()
+        if task:
+            task.status = "Failed"
+            task.error_message = str(exc)
+            task.duration_seconds = round(time.perf_counter() - start_ts, 2)
+            task.completed_at = datetime.now(timezone.utc)
+            db.commit()
+    finally:
+        db.close()
+
+
+@app.post("/api/research/tasks", status_code=status.HTTP_202_ACCEPTED, tags=["Module 8 & 9: Research Reports"])
+def create_research_task(
+    payload: schemas.ResearchTaskCreateSchema,
+    background_tasks: BackgroundTasks,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Creates a user-scoped research task and runs the Supervisor + Report pipeline in the background."""
+    clean_ticker = payload.ticker.strip().upper()
+    if not clean_ticker:
+        raise HTTPException(status_code=400, detail="Ticker symbol is required.")
+
+    task = models.ResearchTask(
+        user_id=current_user.user_id,
+        ticker=clean_ticker,
+        exchange=payload.market.strip().upper() or "NSE",
+        period=payload.period.strip() or "6mo",
+        query=payload.query,
+        status="Pending",
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+
+    background_tasks.add_task(_execute_research_task_bg, task.id)
+    return {
+        "task_id": task.id,
+        "status": task.status,
+        "ticker": task.ticker,
+        "exchange": task.exchange,
+        "period": task.period,
+        "created_at": task.created_at.isoformat() if task.created_at else None,
+    }
+
+
+@app.get("/api/research/tasks/{task_id}", tags=["Module 8 & 9: Research Reports"])
+def get_research_task_status(
+    task_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Returns live status of a user's research task and report_id once completed."""
+    task = db.query(models.ResearchTask).filter(
+        models.ResearchTask.id == task_id,
+        models.ResearchTask.user_id == current_user.user_id,
+    ).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Research task not found.")
+
+    return {
+        "task_id": task.id,
+        "ticker": task.ticker,
+        "company_name": task.company_name,
+        "exchange": task.exchange,
+        "period": task.period,
+        "status": task.status,
+        "error_message": task.error_message,
+        "duration_seconds": task.duration_seconds,
+        "report_id": task.report.id if task.report else None,
+        "created_at": task.created_at.isoformat() if task.created_at else None,
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+    }
+
+
+@app.get("/api/research/history", tags=["Module 8 & 9: Research Reports"])
+def list_user_research_reports(
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Lists all research tasks and generated reports belonging to the authenticated user."""
+    tasks = (
+        db.query(models.ResearchTask)
+        .filter(models.ResearchTask.user_id == current_user.user_id)
+        .order_by(models.ResearchTask.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "task_id": t.id,
+            "report_id": t.report.id if t.report else None,
+            "ticker": t.ticker,
+            "company_name": t.company_name or t.ticker,
+            "exchange": t.exchange,
+            "period": t.period,
+            "status": t.status,
+            "error_message": t.error_message,
+            "duration_seconds": t.duration_seconds,
+            "created_at": t.created_at.isoformat() if t.created_at else None,
+            "completed_at": t.completed_at.isoformat() if t.completed_at else None,
+        }
+        for t in tasks
+    ]
+
+
+@app.get("/api/research/reports/{report_id}", tags=["Module 8 & 9: Research Reports"])
+def get_research_report(
+    report_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Retrieves a full consolidated research report owned by the authenticated user."""
+    report = db.query(models.ResearchReport).filter(
+        models.ResearchReport.id == report_id,
+        models.ResearchReport.user_id == current_user.user_id,
+    ).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Research report not found.")
+
+    return {
+        "report_id": report.id,
+        "task_id": report.task_id,
+        "ticker": report.ticker,
+        "company_name": report.company_name,
+        "exchange": report.exchange,
+        "period": report.period,
+        "created_at": report.created_at.isoformat() if report.created_at else None,
+        "report": json.loads(report.report_json),
+        "markdown_content": report.markdown_content,
+    }
+
+
+@app.get("/api/research/reports/{report_id}/download", tags=["Module 8 & 9: Research Reports"])
+def download_research_report(
+    report_id: int,
+    format: str = Query("pdf", pattern="^(pdf|markdown|md)$"),
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Downloads a user-owned research report in PDF or Markdown format."""
+    report = db.query(models.ResearchReport).filter(
+        models.ResearchReport.id == report_id,
+        models.ResearchReport.user_id == current_user.user_id,
+    ).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Research report not found.")
+
+    safe_ticker = re.sub(r"[^A-Za-z0-9._-]", "_", report.ticker)
+    if format in ("markdown", "md"):
+        return Response(
+            content=report.markdown_content.encode("utf-8"),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{safe_ticker}_research_report.md"'},
+        )
+
+    report_dict = json.loads(report.report_json)
+    pdf_bytes = report_generator.render_pdf(report_dict)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{safe_ticker}_research_report.pdf"'},
+    )

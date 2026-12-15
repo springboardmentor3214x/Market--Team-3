@@ -219,3 +219,75 @@ export const fetchRiskAnalysis = async (ticker, market = "NSE", period = "6mo") 
   if (!res.ok) throw new Error(data.detail || "Risk analysis failed");
   return data;
 };
+
+// ==========================================
+// MODULE 8 & 9: RESEARCH TASKS & REPORTS APIS
+// ==========================================
+
+export const startResearchTask = async (ticker, market = "NSE", period = "6mo", query = null) => {
+  const res = await fetch(`${API_BASE_URL}/api/research/tasks`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ ticker, market, period, query }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Failed to start research task");
+  return data;
+};
+
+export const getResearchTaskStatus = async (taskId) => {
+  const res = await fetch(`${API_BASE_URL}/api/research/tasks/${taskId}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Failed to fetch research task status");
+  return data;
+};
+
+export const fetchResearchReportsHistory = async () => {
+  const res = await fetch(`${API_BASE_URL}/api/research/history`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Failed to load research report history");
+  return data;
+};
+
+export const fetchResearchReportById = async (reportId) => {
+  const res = await fetch(`${API_BASE_URL}/api/research/reports/${reportId}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Failed to load research report");
+  return data;
+};
+
+export const downloadResearchReport = async (reportId, format = "pdf", ticker = "stock") => {
+  const token = localStorage.getItem("jwt_token");
+  const res = await fetch(
+    `${API_BASE_URL}/api/research/reports/${reportId}/download?format=${encodeURIComponent(format)}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }
+  );
+  if (!res.ok) {
+    let detail = "Failed to download report";
+    try {
+      const err = await res.json();
+      detail = err.detail || detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(detail);
+  }
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const ext = format === "markdown" || format === "md" ? "md" : "pdf";
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${ticker}_research_report.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+};
